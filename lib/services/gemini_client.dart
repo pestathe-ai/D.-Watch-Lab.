@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import '../live/live_logic.dart';
 import '../models/appraisal.dart';
 import 'prompt.dart';
 
@@ -212,6 +213,46 @@ class GeminiClient {
     return parseGenerateResponse(Map<String, dynamic>.from(data));
   }
 
+  /// Trova tutti gli orologi in una foto del banco, con posizione e stima.
+  Future<List<TableWatch>> findWatches({
+    required String model,
+    required PhotoInput photo,
+  }) async {
+    final body = <String, dynamic>{
+      'contents': [
+        {
+          'role': 'user',
+          'parts': [
+            {
+              'inline_data': {
+                'mime_type': photo.mimeType,
+                'data': base64Encode(photo.bytes),
+              }
+            },
+            {'text': tablePrompt},
+          ],
+        }
+      ],
+      'generationConfig': {
+        'temperature': 0,
+        'responseMimeType': 'application/json',
+        if (fastThinking) 'thinkingConfig': {'thinkingLevel': 'low'},
+      },
+    };
+    final res = await _post(model, body, const Duration(seconds: 60));
+    if (res.statusCode != 200) {
+      if (fastThinking &&
+          res.statusCode == 400 &&
+          res.body.toLowerCase().contains('thinking')) {
+        fastThinking = false;
+        return findWatches(model: model, photo: photo);
+      }
+      throw GeminiException(_explain(res), res.statusCode);
+    }
+    final data = jsonDecode(utf8.decode(res.bodyBytes)) as Map;
+    return parseTable(responseJson(Map<String, dynamic>.from(data)));
+  }
+
   /// Il modello più rapido disponibile per questa chiave.
   Future<String> resolveFastModel() async {
     final res = await _http
@@ -264,8 +305,8 @@ class GeminiClient {
   }
 }
 
-/// Trasforma la risposta di generateContent in una valutazione.
-WatchAppraisal parseGenerateResponse(Map<String, dynamic> data) {
+/// Estrae il JSON scritto dal modello nella risposta di generateContent.
+Map<String, dynamic> responseJson(Map<String, dynamic> data) {
   final candidates = data['candidates'] as List?;
   if (candidates == null || candidates.isEmpty) {
     final reason = data['promptFeedback']?['blockReason'];
@@ -285,6 +326,13 @@ WatchAppraisal parseGenerateResponse(Map<String, dynamic> data) {
     throw GeminiException(
         'Risposta non leggibile dal modello. Riprova con una foto più nitida.');
   }
+  return json;
+}
+
+/// Trasforma la risposta di generateContent in una valutazione.
+WatchAppraisal parseGenerateResponse(Map<String, dynamic> data) {
+  final json = responseJson(data);
+  final cand = Map<String, dynamic>.from((data['candidates'] as List).first as Map);
   var appraisal = WatchAppraisal.fromJson(json);
 
   final chunks = (cand['groundingMetadata']?['groundingChunks'] as List?) ??

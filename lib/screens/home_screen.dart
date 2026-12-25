@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../live/live_screen.dart';
 import '../models/appraisal.dart';
 import '../services/prompt.dart';
 import '../services/storage.dart';
@@ -131,6 +132,16 @@ class _HomeScreenState extends State<HomeScreen>
     }
   }
 
+  Future<void> _openLive() async {
+    HapticFeedback.selectionClick();
+    await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                LiveScreen(storage: widget.storage, onSaved: widget.onSaved)));
+    _loadRecent();
+  }
+
   Future<void> _openSaved(SavedValuation v) async {
     final changed = await Navigator.push<bool>(context,
         MaterialPageRoute(builder: (_) => ResultScreen.fromSaved(widget.storage, v)));
@@ -183,6 +194,21 @@ class _HomeScreenState extends State<HomeScreen>
                 onCamera: () => _start(ImageSource.camera),
                 onGallery: () => _start(ImageSource.gallery),
               ),
+              if (hasKey) ...[
+                const SizedBox(height: 12),
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  child: ListTile(
+                    leading: Icon(Icons.center_focus_strong,
+                        color: t.colorScheme.primary),
+                    title: const Text('Mercatino live'),
+                    subtitle: const Text(
+                        'Inquadra un orologio e vedi subito quanto vale'),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: _openLive,
+                  ),
+                ),
+              ],
               if (hasKey && !ebayConnected) ...[
                 const SizedBox(height: 12),
                 Card(

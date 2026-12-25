@@ -5,6 +5,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../live/live_logic.dart';
 import '../models/appraisal.dart';
 import '../models/market.dart';
 import 'alt_client.dart';
@@ -75,6 +76,26 @@ class Storage {
     await _prefs.setString(_kAltProvider, p?.name ?? '');
     await _prefs.setString(_kAltKey, key.trim());
     await _prefs.setString(_kAltModel, model.trim());
+  }
+
+  static const _kMinMargin = 'live_min_margin';
+  static const _kFee = 'live_fee_percent';
+  static const _kCosts = 'live_fixed_costs';
+
+  /// Regole del Mercatino live (guadagno minimo e spese).
+  Future<DealRules> loadRules() async {
+    const d = DealRules();
+    return DealRules(
+      minMargin: await _prefs.getDouble(_kMinMargin) ?? d.minMargin,
+      feePercent: await _prefs.getDouble(_kFee) ?? d.feePercent,
+      fixedCosts: await _prefs.getDouble(_kCosts) ?? d.fixedCosts,
+    );
+  }
+
+  Future<void> saveRules(DealRules r) async {
+    await _prefs.setDouble(_kMinMargin, r.minMargin);
+    await _prefs.setDouble(_kFee, r.feePercent);
+    await _prefs.setDouble(_kCosts, r.fixedCosts);
   }
 
   static const _kFastModel = 'fast_model';

@@ -234,3 +234,17 @@ String? pickFastModel(List<Map<String, dynamic>> models) {
   if (lite.isNotEmpty) return lite.first;
   return ranked.isEmpty ? null : ranked.first;
 }
+
+/// Foto di tutto il banco: posizione e stima grezza di ogni orologio.
+const tablePrompt = '''
+Sei un esperto di orologi usati. La foto mostra il banco di un mercatino.
+Trova gli orologi visibili (massimo 25, prima quelli più interessanti per chi
+compra e rivende). Rispondi SOLO con JSON:
+{"watches": [{"box": [ymin, xmin, ymax, xmax], "name": "", "confidence": 0,
+ "price_low": 0, "price_high": 0}]}
+- box: posizione dell'orologio, numeri interi da 0 a 1000.
+- name: marca e modello SOLO se li leggi o li riconosci davvero, altrimenti "".
+- confidence: 0-100, quanto sei sicuro del nome. Se l'orologio è piccolo o
+  sfocato deve essere bassa: non tirare a indovinare.
+- price_low/price_high: forbice in EUR come usato; 0 se non lo riconosci.
+Se non ci sono orologi: {"watches": []}.''';

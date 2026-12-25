@@ -12,6 +12,9 @@ sed -i 's/android:label="[^"]*"/android:label="D. Watch Lab"/' "$MANIFEST"
 grep -q 'android.permission.INTERNET' "$MANIFEST" || \
   sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<manifest xmlns:android="http://schemas.android.com/apk/res/android">\n    <uses-permission android:name="android.permission.INTERNET"/>#' "$MANIFEST"
 
+# Il plugin della fotocamera chiede anche il microfono: qui non serve.
+sed -i 's#<manifest xmlns:android="http://schemas.android.com/apk/res/android">#<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">\n    <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>#' "$MANIFEST"
+
 # Apertura link nel browser (Android 11+)
 if ! grep -q 'android:scheme="https"' "$MANIFEST"; then
   if grep -q '<queries>' "$MANIFEST"; then

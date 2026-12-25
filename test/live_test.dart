@@ -1,0 +1,185 @@
+import 'dart:convert';
+import 'dart:typed_data';
+import 'dart:ui';
+
+import 'package:d_watch_lab/live/live_card.dart';
+import 'package:d_watch_lab/live/live_logic.dart';
+import 'package:d_watch_lab/main.dart' show buildTheme;
+import 'package:d_watch_lab/models/appraisal.dart';
+import 'package:d_watch_lab/models/market.dart';
+import 'package:d_watch_lab/services/gemini_client.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+WatchAppraisal watch({int confidence = 85, bool market = true}) =>
+    WatchAppraisal(
+      isWatch: true,
+      brand: 'Ruhla',
+      model: 'Chronograph',
+      confidence: confidence,
+      priceLow: 180,
+      priceHigh: 240,
+      priceLikely: 210,
+      market: market
+          ? MarketPrice(
+              likely: 220,
+              low: 200,
+              high: 240,
+              count: 8,
+              scanned: 20,
+              query: 'q',
+              listings: const [],
+              date: DateTime(2026))
+          : null,
+    );
+
+void main() {
+  const rules = DealRules(minMargin: 50, feePercent: 5, fixedCosts: 10);
+
+  test('anteprima a tutto schermo: andata e ritorno delle coordinate', () {
+    final v = coverRect(const Size(400, 900), 9 / 16);
+    expect(v.height, 900);
+    expect(v.width, closeTo(506.25, 0.01));
+    expect(v.left, lessThan(0));
+    const n = Rect.fromLTRB(0.3, 0.2, 0.6, 0.5);
+    final back = toNorm(toScreen(n, v).topLeft, v);
+    expect(back.dx, closeTo(0.3, 1e-9));
+    expect(back.dy, closeTo(0.2, 1e-9));
+  });
+
+  test('ritaglio: margine e bordi della foto', () {
+    final r = cropPixels(
+        const Rect.fromLTRB(0, 0, 0.5, 0.25), const Size(1000, 2000));
+    expect(r, const Rect.fromLTRB(0, 0, 625, 625));
+    expect(cropPixels(Rect.zero, const Size(100, 100)).width, 100);
+  });
+
+  group('automatico', () {
+    final t0 = DateTime(2026);
+    DateTime at(int ms) => t0.add(Duration(milliseconds: ms));
+    const box = LiveBox(1, Rect.fromLTRB(0.3, 0.3, 0.7, 0.7));
+
+    test('parte solo se fermo, una volta sola', () {
+      final p = AutoPicker();
+      expect(p.update([box], at(0)), isNull);
+      expect(p.update([box], at(500)), isNull);
+      expect(p.update([box], at(950))?.id, 1);
+      p.markDone(1);
+      expect(p.update([box], at(3000)), isNull);
+      expect(p.update([box], at(5000)), isNull);
+    });
+
+    test('ignora oggetti ai bordi, minuscoli o in movimento', () {
+      final p = AutoPicker();
+      const side = LiveBox(2, Rect.fromLTRB(0, 0, 0.3, 0.3));
+      const tiny = LiveBox(3, Rect.fromLTRB(0.45, 0.45, 0.55, 0.55));
+      p.update([side, tiny], at(0));
+      expect(p.update([side, tiny], at(2000)), isNull);
+      p.update([box], at(3000));
+      const moved = LiveBox(1, Rect.fromLTRB(0.45, 0.45, 0.85, 0.85));
+      expect(p.update([moved], at(4500)), isNull);
+    });
+
+    test('stesso orologio con numero nuovo: non lo rivaluta', () {
+      final p = AutoPicker()..markDone(1);
+      p.update([box], at(0));
+      const again = LiveBox(9, Rect.fromLTRB(0.31, 0.3, 0.71, 0.7));
+      expect(p.inheritedFrom(again, at(300)), 1);
+      expect(p.inheritedFrom(again, at(5000)), isNull);
+    });
+  });
+
+  group('affare', () {
+    test('prezzo massimo prudente, dal valore basso', () {
+      // 200 - 5% - 10 - 50 = 130
+      expect(maxBuyPrice(watch(), rules), 130);
+      expect(maxBuyPrice(watch(), const DealRules(minMargin: 500)), isNull);
+    });
+    test('giudizio', () {
+      expect(judge(watch(), 5, rules), Verdict.buy);
+      expect(judge(watch(), 140, rules), Verdict.haggle);
+      expect(judge(watch(), 190, rules), Verdict.haggle);
+      expect(judge(watch(), 300, rules), Verdict.leave);
+      expect(judge(watch(confidence: 30), 5, rules), Verdict.check);
+      expect(judge(watch(market: false), 5, rules), Verdict.check);
+    });
+  });
+
+  test('banco: riquadri letti, doppioni e dati rotti scartati', () {
+    final l = parseTable({
+      'watches': [
+        {
+          'box': [100, 200, 300, 400],
+          'name': 'Seiko 5',
+          'confidence': 80,
+          'price_low': 90,
+          'price_high': 60
+        },
+        {'box': [101, 201, 300, 400], 'name': 'doppione'},
+        {'box': [1, 2], 'name': 'rotto'},
+        {'box': [500, 500, 600, 600], 'name': 'Omega', 'confidence': 20,
+          'price_low': 900, 'price_high': 1000},
+      ]
+    });
+    expect(l.length, 2);
+    expect(l.first.rect, const Rect.fromLTRB(0.2, 0.1, 0.4, 0.3));
+    expect(l.first.mid, 75);
+    // L'Omega è incerto: niente prezzo e non viene consigliato.
+    expect(bestOf(l)!.name, 'Seiko 5');
+  });
+
+  test('findWatches chiede e legge il JSON', () async {
+    final c = GeminiClient('k', client: MockClient((req) async {
+      expect(req.url.path, contains('m:generateContent'));
+      return http.Response(
+          jsonEncode({
+            'candidates': [
+              {
+                'content': {
+                  'parts': [
+                    {'text': '{"watches":[{"box":[0,0,500,500],"name":"X"}]}'}
+                  ]
+                }
+              }
+            ]
+          }),
+          200);
+    }));
+    final r = await c.findWatches(
+        model: 'm', photo: PhotoInput('b', Uint8List.fromList([1])));
+    expect(r.single.name, 'X');
+  });
+
+  for (final asking in [null, 5.0]) {
+    testWidgets('scheda su schermo piccolo e testo grande ($asking)',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: buildTheme(),
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.3)),
+          child: Scaffold(
+            body: LiveValueCard(
+              appraisal: watch(),
+              rules: rules,
+              asking: asking,
+              onAsking: () {},
+              onRules: () {},
+              onDetails: () {},
+              onClose: () {},
+            ),
+          ),
+        ),
+      ));
+      expect(find.text('220 €'), findsOneWidget);
+      expect(find.textContaining('130 €'), findsOneWidget);
+      expect(find.text('COMPRA'),
+          asking == null ? findsNothing : findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
