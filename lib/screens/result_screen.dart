@@ -155,7 +155,11 @@ class _ResultScreenState extends State<ResultScreen> {
     if (source == null) return;
     try {
       final x = await picker.pickImage(
-          source: source, maxWidth: 1024, maxHeight: 1024, imageQuality: 80);
+          source: source,
+          // Le incisioni sono piccole: qui serve più dettaglio.
+          maxWidth: 2048,
+          maxHeight: 2048,
+          imageQuality: 85);
       if (x == null) return;
       HapticFeedback.selectionClick();
       setState(() {
@@ -288,7 +292,8 @@ class _ResultScreenState extends State<ResultScreen> {
                 'di falso non è arrivata. Tocca "Rivaluta" per riprovare.',
           )
         else ...[
-          if (a.alternatives.isNotEmpty) _AlternativesCard(a: a),
+          if (a.alternatives.isNotEmpty && !exactModel(a))
+            _AlternativesCard(a: a),
           _FlagsCard(a: a),
           _DetailsCard(a: a, box: box, papers: papers),
         ],

@@ -197,7 +197,11 @@ class WatchAppraisal {
       alternatives: (j['alternatives'] is List)
           ? (j['alternatives'] as List)
               .map(AltMatch.fromJson)
-              .where((a) => a.name.isNotEmpty)
+              // "Rif. 2558 o simile" è una referenza inventata.
+              .where((a) =>
+                  a.name.isNotEmpty &&
+                  !RegExp(r'\bo simil', caseSensitive: false)
+                      .hasMatch(a.name))
               .toList()
           : const [],
       searchQuery: _str(j['search_query']) ?? '',

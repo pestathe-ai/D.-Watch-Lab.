@@ -48,16 +48,19 @@ Non sottostimare: non dare il prezzo di realizzo in svendita.
 Foto fornite:
 $photos
 
-Informazioni del proprietario: $extra
+Dati CERTI del proprietario, che ha l'orologio in mano (se le foto sembrano
+dire altro, hai letto male tu): $extra
 Scatola originale: ${box ? 'sì' : 'no'} – Garanzia/documenti: ${papers ? 'sì' : 'no'}
 
 Metodo:
 1. Leggi con attenzione ogni scritta: marca, nome modello, testi sul
    quadrante, incisioni sul fondello, numeri tra le anse, codici sulla fibbia.
-2. Identifica la referenza esatta. Se non puoi leggerla, deducila da lunetta,
-   lancette, indici, data, dimensioni, bracciale, e dillo.
-3. Elenca fino a 3 modelli alternativi plausibili con probabilità, così
-   l'utente vede i possibili errori di identificazione.
+2. Referenza e calibro: SOLO se incisi e leggibili nelle foto o indicati dal
+   proprietario. Le incisioni possono essere capovolte: ruotale prima di
+   leggere, e distingui bene 4/9, 5/9, 0/6/8. Altrimenti null.
+3. Elenca fino a 3 modelli alternativi solo se davvero plausibili, coerenti
+   con epoca e calibro. Mai referenze inventate o "o simile"; se non ne hai,
+   lascia la lista vuota.
 4. $search
 5. Considera condizioni visibili, scatola e documenti (full set vale di più).
 6. Cerca segnali di possibile falso o parti non originali (font del
@@ -219,7 +222,7 @@ List<String> rankModels(List<Map<String, dynamic>> models) {
 
 /// Richiesta lampo: solo identificazione, risposta minima.
 String buildIdentifyPrompt({String extraInfo = ''}) {
-  final extra = extraInfo.trim().isEmpty ? '' : '\nInfo del proprietario: ${extraInfo.trim()}';
+  final extra = extraInfo.trim().isEmpty ? '' : '\nDati CERTI del proprietario, prevalgono sulle foto: ${extraInfo.trim()}';
   return '''
 Sei un esperto di orologi e del mercato dell'usato. Identifica l'orologio nella
 foto leggendo con cura le scritte (marca, modello) e osservando stile, epoca,

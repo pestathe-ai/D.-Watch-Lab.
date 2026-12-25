@@ -5,6 +5,7 @@ import '../models/market.dart';
 import 'alt_client.dart';
 import 'ebay_client.dart';
 import 'gemini_client.dart';
+import 'owner_facts.dart';
 import 'storage.dart';
 
 class MissingKeyException implements Exception {}
@@ -30,17 +31,19 @@ Future<WatchAppraisal> runAppraisal({
   final wait = backoff ?? (a) => Duration(seconds: 2 * a);
 
   final inputs = await loadPhotos(photos, labels);
+  // L'ipotesi del primo passaggio non è un dato certo: va dopo e a parte.
   final info = [
+    extraInfo.trim().isEmpty ? 'nessuno' : extraInfo.trim(),
     if (hint != null && hint.trim().isNotEmpty)
-      'Identificazione preliminare da verificare: ${hint.trim()}',
-    if (extraInfo.trim().isNotEmpty) extraInfo.trim(),
-  ].join('. ');
+      '\nIpotesi automatica, NON certa, da verificare: ${hint.trim()}',
+  ].join();
+  final facts = OwnerFacts.parse(extraInfo);
 
   final backups = await storage.loadBackupKeys();
   final alt = await storage.loadAlt();
 
   try {
-    return await tryInOrder<WatchAppraisal>([
+    return facts.apply(await tryInOrder<WatchAppraisal>([
       (
         '',
         () => appraiseWithFallback(
@@ -99,7 +102,7 @@ Future<WatchAppraisal> runAppraisal({
                 papers: papers,
               )
         ),
-    ], onStatus: onStatus);
+    ], onStatus: onStatus));
   } on GeminiException catch (e) {
     if (e.status == 429 && backups.isEmpty && alt == null) {
       throw GeminiException('${e.message}\n\nPer continuare subito, aggiungi '
@@ -153,7 +156,7 @@ Future<WatchAppraisal?> runIdentify({
     final r = await client.identify(
         model: model, photos: inputs, extraInfo: extraInfo);
     if (r.isWatch && r.brand.isEmpty && r.model.isEmpty) return null;
-    return r;
+    return OwnerFacts.parse(extraInfo).apply(r);
   } on GeminiException catch (e) {
     // Modello leggero sparito: lo ricerco la prossima volta.
     if (e.status == 404) await storage.saveFastModel('');

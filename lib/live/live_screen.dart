@@ -267,7 +267,8 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     if (target != null) setState(() => status = 'Leggo il fondello…');
     try {
       final shot = File((await c.takePicture()).path);
-      final photo = await cropPhoto(shot, rect);
+      final photo = await cropPhoto(shot, rect,
+          maxSide: _addTo == null ? 1024 : 1600);
       unawaited(shot.delete().then((_) {}, onError: (_) {}));
       // Due foto dietro al massimo: bastano fondello e movimento.
       final photos = target == null
