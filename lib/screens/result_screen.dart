@@ -11,6 +11,7 @@ import '../services/storage.dart';
 import '../models/market.dart';
 import 'analyze_screen.dart';
 import 'market_web_screen.dart';
+import '../theme_colors.dart';
 
 class ResultScreen extends StatefulWidget {
   final Storage storage;
@@ -587,10 +588,10 @@ class _Gallery extends StatelessWidget {
 }
 
 Color confidenceColor(int c) => c >= 75
-    ? const Color(0xFF6BCB8B)
+    ? AppColors.good
     : c >= 45
-        ? const Color(0xFFE8C468)
-        : const Color(0xFFE57373);
+        ? AppColors.warn
+        : AppColors.bad;
 
 class _Header extends StatelessWidget {
   final WatchAppraisal a;
@@ -748,7 +749,7 @@ class _Badge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = good ? const Color(0xFF6BCB8B) : const Color(0xFFE8C468);
+    final c = good ? AppColors.good : AppColors.warn;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
@@ -1089,9 +1090,9 @@ class _FlagsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     Color col(String s) => s == 'alta'
-        ? const Color(0xFFE57373)
+        ? AppColors.bad
         : s == 'media'
-            ? const Color(0xFFE8C468)
+            ? AppColors.warn
             : t.colorScheme.onSurfaceVariant;
     return Card(
       child: Padding(
@@ -1106,7 +1107,7 @@ class _FlagsCard extends StatelessWidget {
                         ? Icons.shield_outlined
                         : Icons.warning_amber_rounded,
                     color: a.redFlags.isEmpty
-                        ? const Color(0xFF6BCB8B)
+                        ? AppColors.good
                         : col(a.redFlags.first.severity)),
                 const SizedBox(width: 8),
                 Expanded(
@@ -1174,8 +1175,8 @@ class _HistoryCard extends StatelessWidget {
               'dalla prima valutazione',
               style: TextStyle(
                   color: diff >= 0
-                      ? const Color(0xFF6BCB8B)
-                      : const Color(0xFFE57373)),
+                      ? AppColors.good
+                      : AppColors.bad),
             ),
             const SizedBox(height: 12),
             SizedBox(

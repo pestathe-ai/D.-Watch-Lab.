@@ -271,12 +271,14 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       if (!mounted || mine != _session) return;
       setState(() {
         // Con un errore l'automatico insisterebbe a vuoto.
+        final paused = auto ? ' Automatico in pausa.' : '';
         auto = false;
-        message = e is MissingKeyException
+        message = (e is MissingKeyException
             ? 'Manca la chiave di Google: collegala nelle Impostazioni.'
             : e is GeminiException
                 ? e.message
-                : 'Valutazione non riuscita: $e';
+                : 'Valutazione non riuscita: $e') +
+            paused;
       });
     } finally {
       if (mounted) {
@@ -386,7 +388,8 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
         context: context,
         builder: (_) => _NumberDialog(
             title: 'Quanto chiede il venditore?',
-            initial: f.asking?.round().toString() ?? ''));
+            initial: f.asking?.round().toString() ?? '',
+            onRules: _editRules));
     if (v == null || !mounted) return;
     setState(() => f.asking = parseNumber(v));
   }
@@ -416,8 +419,12 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                         cacheWidth: 150)),
                 title: Text(f.appraisal.title,
                     maxLines: 1, overflow: TextOverflow.ellipsis),
-                trailing: Text(formatMoney(
-                    f.appraisal.displayLikely, f.appraisal.currency)),
+                trailing: Text(
+                    modelKnown(f.appraisal)
+                        ? formatMoney(
+                            f.appraisal.displayLikely, f.appraisal.currency)
+                        : 'Da capire',
+                    style: Theme.of(ctx).textTheme.titleMedium),
                 onTap: () {
                   Navigator.pop(ctx);
                   setState(() => current = f);
@@ -426,6 +433,15 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
           ],
         ),
       );
+
+  /// Mostra uno stato preciso nelle prove e nelle anteprime.
+  @visibleForTesting
+  void preview({LiveFind? find, String? working}) => setState(() {
+        current = find;
+        busy = working != null;
+        status = working ?? '';
+        message = null;
+      });
 
   Future<void> _toggleTorch() async {
     try {
@@ -490,18 +506,33 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     // Durante l'analisi il riquadro segue l'orologio, se è ancora visibile.
     final live = boxes.where((b) => b.id != null && b.id == _busyId);
     final busyRect = live.isNotEmpty ? live.first.rect : _busyRect;
+    final valued =
+        boxes.where((b) => _byId[b.id] != null && b.id != _busyId).toList();
+    // Solo l'orologio puntato, non ogni oggetto sul tavolo.
+    final aimed = busy || !auto
+        ? const <LiveBox>[]
+        : boxes.where((b) => b.id != null && b.id == _picker.holding).toList();
+    final aiming = !busy && current == null && valued.isEmpty && aimed.isEmpty;
     return Stack(children: [
-      for (final b in boxes)
-        if (b.id != _busyId || _busyId == null)
-          _Frame(
-              rect: toScreen(b.rect, view),
-              color: _byId[b.id] != null ? gold : Colors.white54,
-              label: _byId[b.id] == null
-                  ? null
-                  : formatMoney(_byId[b.id]!.appraisal.displayLikely,
-                      _byId[b.id]!.appraisal.currency)),
+      if (aiming)
+        Align(
+          alignment: const Alignment(0, -0.2),
+          child: SizedBox.square(
+              dimension: view.width.clamp(0, 420) * 0.55,
+              child: const CustomPaint(painter: _FramePainter(Colors.white))),
+        ),
+      for (final b in aimed)
+        _Frame(rect: toScreen(b.rect, view), color: Colors.white),
+      for (final b in valued)
+        _Frame(
+            rect: toScreen(b.rect, view),
+            color: gold,
+            label: modelKnown(_byId[b.id]!.appraisal)
+                ? formatMoney(_byId[b.id]!.appraisal.displayLikely,
+                    _byId[b.id]!.appraisal.currency)
+                : '?'),
       if (busyRect != null)
-        _Frame(rect: toScreen(busyRect, view), color: gold, label: '…'),
+        _Frame(rect: toScreen(busyRect, view), color: gold),
     ]);
   }
 
@@ -545,10 +576,10 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
         if (text != null)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-                color: t.colorScheme.surface.withValues(alpha: 0.9),
-                borderRadius: BorderRadius.circular(14)),
+                color: t.colorScheme.surface,
+                borderRadius: BorderRadius.circular(16)),
             child: Row(children: [
               if (busy) ...[
                 const SizedBox(
@@ -559,17 +590,19 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
               ],
               Expanded(
                   child: Text(text,
-                      maxLines: 5, overflow: TextOverflow.ellipsis)),
+                      maxLines: 5,
+                      overflow: TextOverflow.ellipsis,
+                      style: t.textTheme.bodyLarge)),
             ]),
           ),
-        if (f != null)
+        // Mentre valuta il prossimo, il valore di prima confonderebbe.
+        if (f != null && !busy)
           LiveValueCard(
             appraisal: f.appraisal,
             rules: rules,
             photo: f.photo,
             asking: f.asking,
             onAsking: () => _askPrice(f),
-            onRules: _editRules,
             onDetails: () => _details(f),
             onLens: () => _lens(f),
             onClose: () => setState(() => current = null),
@@ -607,14 +640,61 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Positioned.fromRect(
         rect: rect,
-        child: Container(
-          alignment: Alignment.topCenter,
-          decoration: BoxDecoration(
-              border: Border.all(color: color, width: 2),
-              borderRadius: BorderRadius.circular(16)),
-          child: label == null ? null : PriceTag(label!),
+        child: CustomPaint(
+          painter: _FramePainter(color),
+          child: label == null
+              ? null
+              : Align(
+                  alignment: Alignment.topCenter, child: PriceTag(label!)),
         ),
       );
+}
+
+/// Quattro angoli con un bordo scuro: si vedono sia al sole che su sfondi
+/// chiari, e lasciano libero l'orologio.
+class _FramePainter extends CustomPainter {
+  final Color color;
+  const _FramePainter(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final l = (size.shortestSide * 0.22).clamp(8.0, 36.0);
+    final r = l / 2;
+    final w = size.width, h = size.height;
+    final path = Path()
+      ..moveTo(0, l)
+      ..lineTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..lineTo(l, 0)
+      ..moveTo(w - l, 0)
+      ..lineTo(w - r, 0)
+      ..quadraticBezierTo(w, 0, w, r)
+      ..lineTo(w, l)
+      ..moveTo(w, h - l)
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(w - l, h)
+      ..moveTo(l, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..lineTo(0, h - l);
+    final p = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(
+        path,
+        p
+          ..color = Colors.black54
+          ..strokeWidth = 6);
+    canvas.drawPath(
+        path,
+        p
+          ..color = color
+          ..strokeWidth = 3);
+  }
+
+  @override
+  bool shouldRepaint(_FramePainter old) => old.color != color;
 }
 
 class PriceTag extends StatelessWidget {
@@ -627,7 +707,7 @@ class PriceTag extends StatelessWidget {
         fit: BoxFit.scaleDown,
         child: Container(
           margin: const EdgeInsets.all(4),
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
               color: star
                   ? Theme.of(context).colorScheme.primary
@@ -636,6 +716,7 @@ class PriceTag extends StatelessWidget {
           child: Text(text,
               maxLines: 1,
               style: TextStyle(
+                  fontSize: 18,
                   color: star
                       ? Theme.of(context).colorScheme.onPrimary
                       : Theme.of(context).colorScheme.primary,
@@ -647,7 +728,9 @@ class PriceTag extends StatelessWidget {
 class _NumberDialog extends StatefulWidget {
   final String title;
   final String initial;
-  const _NumberDialog({required this.title, required this.initial});
+  final VoidCallback onRules;
+  const _NumberDialog(
+      {required this.title, required this.initial, required this.onRules});
 
   @override
   State<_NumberDialog> createState() => _NumberDialogState();
@@ -665,20 +748,33 @@ class _NumberDialogState extends State<_NumberDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
         title: Text(widget.title),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          decoration: const InputDecoration(suffixText: '€'),
-          onSubmitted: (v) => Navigator.pop(context, v),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextField(
+              controller: ctrl,
+              autofocus: true,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(suffixText: '€'),
+              onSubmitted: (v) => Navigator.pop(context, v),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                  widget.onRules();
+                },
+                child: const Text('Vuoi rivenderlo?')),
+          ],
         ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, ''),
-              child: const Text('Togli')),
+              child: const Text('Togli prezzo')),
           TextButton(
               onPressed: () => Navigator.pop(context, ctrl.text),
-              child: const Text('OK')),
+              child: const Text('Confronta')),
         ],
       );
 }
@@ -692,6 +788,7 @@ class _RulesDialog extends StatefulWidget {
 }
 
 class _RulesDialogState extends State<_RulesDialog> {
+  late bool resale = widget.rules.resale;
   late final margin =
       TextEditingController(text: '${widget.rules.minMargin.round()}');
   late final fee =
@@ -718,12 +815,21 @@ class _RulesDialogState extends State<_RulesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Regole per l\'affare'),
+        title: const Text('Calcolo per rivendere'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            _field(margin, 'Guadagno minimo', '€'),
-            _field(fee, 'Commissioni di vendita', '%'),
-            _field(costs, 'Spedizione e altre spese', '€'),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Mostra quanto pagare per guadagnarci'),
+              value: resale,
+              onChanged: (v) => setState(() => resale = v),
+            ),
+            if (resale) ...[
+              const SizedBox(height: 12),
+              _field(margin, 'Guadagno minimo', '€'),
+              _field(fee, 'Commissioni di vendita', '%'),
+              _field(costs, 'Spedizione e altre spese', '€'),
+            ],
           ]),
         ),
         actions: [
@@ -734,6 +840,7 @@ class _RulesDialogState extends State<_RulesDialog> {
               onPressed: () => Navigator.pop(
                   context,
                   DealRules(
+                    resale: resale,
                     minMargin: (parseNumber(margin.text) ??
                             widget.rules.minMargin)
                         .clamp(0, 100000)

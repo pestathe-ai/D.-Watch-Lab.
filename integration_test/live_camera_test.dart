@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:d_watch_lab/live/live_screen.dart';
 import 'package:d_watch_lab/live/live_service.dart';
 import 'package:d_watch_lab/main.dart';
+import 'package:d_watch_lab/models/appraisal.dart';
+import 'package:d_watch_lab/models/market.dart';
 import 'package:d_watch_lab/services/storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +17,7 @@ void main() {
   testWidgets('Mercatino live apre la fotocamera e analizza i fotogrammi',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
         theme: buildTheme(),
         home: LiveScreen(storage: Storage(), onSaved: () {})));
     final s = tester.state<LiveScreenState>(find.byType(LiveScreen));
@@ -40,6 +43,52 @@ void main() {
     }
     expect(s.framesDone, greaterThanOrEqualTo(before + 5));
     expect(tester.takeException(), isNull);
+
+    // Anteprime: lo script cattura lo schermo quando legge SHOT.
+    Future<void> shot(String name) async {
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      debugPrint('SHOT:$name');
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    WatchAppraisal watch(String model, {int confidence = 88}) => WatchAppraisal(
+          isWatch: true,
+          brand: 'Seiko',
+          model: model,
+          reference: model.isEmpty ? null : 'SKX007',
+          confidence: confidence,
+          priceLow: 180,
+          priceHigh: 320,
+          priceLikely: 250,
+          market: MarketPrice(
+              likely: 245,
+              low: 190,
+              high: 310,
+              count: 42,
+              scanned: 90,
+              query: 'q',
+              listings: const [],
+              date: DateTime(2026)),
+        );
+    s.preview();
+    await shot('1-pronto');
+    s.preview(working: 'Riconosco l\'orologio…');
+    await shot('2-analisi');
+    final find1 = LiveFind(watch('Diver 200m'), crop);
+    s.preview(find: find1);
+    await shot('3-valore');
+    find1.asking = 170;
+    s.preview(find: find1);
+    await shot('4-prezzo');
+    s.preview(find: LiveFind(watch(''), crop));
+    await shot('5-sconosciuto');
+    s.preview(find: LiveFind(watch('Diver 200m', confidence: 45), crop));
+    await shot('6-incerto');
 
     // La foto si può passare a Google Lens (o al menu Condividi).
     expect(await openLens(crop), isIn(['lens', 'menu']));

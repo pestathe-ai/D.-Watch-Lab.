@@ -75,6 +75,9 @@ class AutoPicker {
   Rect? _start;
   DateTime? _since;
 
+  /// L'orologio puntato, in attesa che resti fermo.
+  int? get holding => _id;
+
   void markDone(int id) => _done.add(id);
 
   /// Se il riquadro ha cambiato numero ma è lo stesso orologio di poco fa,
@@ -131,8 +134,14 @@ class DealRules {
   final double minMargin; // guadagno minimo voluto, in euro
   final double feePercent; // commissioni di vendita
   final double fixedCosts; // spedizione, pulizia, revisione…
+
+  /// Il calcolo per la rivendita è facoltativo: di norma conta solo il valore.
+  final bool resale;
   const DealRules(
-      {this.minMargin = 50, this.feePercent = 5, this.fixedCosts = 10});
+      {this.minMargin = 50,
+      this.feePercent = 5,
+      this.fixedCosts = 10,
+      this.resale = false});
 
   double netFrom(double salePrice) =>
       salePrice * (1 - feePercent / 100) - fixedCosts;
@@ -181,6 +190,25 @@ Verdict judge(WatchAppraisal a, double asking, DealRules r) {
   if (a.confidence < 60 || !a.hasMarket) return Verdict.check;
   final max = maxBuyPrice(a, r);
   return max != null && asking <= max ? Verdict.buy : Verdict.haggle;
+}
+
+/// Com'è il prezzo chiesto rispetto al valore, senza pensare a rivendere.
+enum PriceView { good, fair, high, check }
+
+PriceView viewPrice(WatchAppraisal a, double asking) {
+  final low = a.displayLow, high = a.displayHigh;
+  if (!modelKnown(a) ||
+      a.confidence < 60 ||
+      !a.hasMarket ||
+      low == null ||
+      high == null) {
+    return PriceView.check;
+  }
+  return asking <= low
+      ? PriceView.good
+      : asking <= high
+          ? PriceView.fair
+          : PriceView.high;
 }
 
 /// Un orologio trovato nella foto di tutto il banco.

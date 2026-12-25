@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/gemini_client.dart';
 import '../services/storage.dart';
+import '../theme_colors.dart';
 
 const keyPageUrl = 'https://aistudio.google.com/apikey';
 
@@ -114,7 +115,7 @@ class _KeySetupCardState extends State<KeySetupCard> {
             if (error != null) ...[
               const SizedBox(height: 12),
               Text(error!,
-                  style: const TextStyle(color: Color(0xFFE57373))),
+                  style: const TextStyle(color: AppColors.bad)),
             ],
           ],
         ),

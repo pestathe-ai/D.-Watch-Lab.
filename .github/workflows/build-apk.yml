@@ -133,4 +133,13 @@ jobs:
           target: google_apis
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           disable-animations: true
+          profile: pixel_6
           script: bash tool/emulator_test.sh
+      # Solo dai rami di prova: anteprime delle schermate nel ramo "anteprime".
+      - name: Previews
+        if: always() && github.ref != 'refs/heads/main'
+        run: |
+          ls -la shots || exit 0
+          cd shots && git init -q -b anteprime && git add -A
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Anteprime"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" anteprime

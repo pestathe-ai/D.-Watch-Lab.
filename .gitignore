@@ -10,3 +10,4 @@ ios/
 *.iml
 .metadata
 !tool/android/
+.impeccable/

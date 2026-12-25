@@ -134,7 +134,9 @@ class _TableScreenState extends State<TableScreen> {
               ],
               Expanded(
                   child: Text(text,
-                      maxLines: 6, overflow: TextOverflow.ellipsis)),
+                      maxLines: 6,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyLarge)),
               if (error != null && list == null)
                 TextButton(onPressed: _load, child: const Text('Riprova')),
             ]),

@@ -37,7 +37,8 @@ WatchAppraisal watch({int confidence = 85, bool market = true}) =>
     );
 
 void main() {
-  const rules = DealRules(minMargin: 50, feePercent: 5, fixedCosts: 10);
+  const rules = DealRules(
+      minMargin: 50, feePercent: 5, fixedCosts: 10, resale: true);
 
   test('anteprima a tutto schermo: andata e ritorno delle coordinate', () {
     final v = coverRect(const Size(400, 900), 9 / 16);
@@ -134,6 +135,37 @@ void main() {
     });
   });
 
+  test('prezzo chiesto rispetto al valore, senza rivendita', () {
+    expect(viewPrice(watch(), 150), PriceView.good);
+    expect(viewPrice(watch(), 220), PriceView.fair);
+    expect(viewPrice(watch(), 300), PriceView.high);
+    expect(viewPrice(watch(confidence: 30), 5), PriceView.check);
+  });
+
+  testWidgets('di norma niente guadagni: solo valore e confronto',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: LiveValueCard(
+          appraisal: watch(),
+          rules: const DealRules(),
+          asking: 150,
+          onAsking: () {},
+          onDetails: () {},
+          onLens: () {},
+          onClose: () {},
+        ),
+      ),
+    ));
+    expect(find.text('Buon prezzo'), findsOneWidget);
+    expect(find.text('70 € sotto il valore'), findsOneWidget);
+    expect(find.textContaining('guadagn'), findsNothing);
+    for (final e in find.byType(TextButton).evaluate()) {
+      expect(e.size!.height, greaterThanOrEqualTo(48));
+    }
+  });
+
   test('banco: riquadri letti, doppioni e dati rotti scartati', () {
     final l = parseTable({
       'watches': [
@@ -187,7 +219,6 @@ void main() {
           appraisal: WatchAppraisal.fromJson(watch().toJson()..['model'] = ''),
           rules: rules,
           onAsking: () {},
-          onRules: () {},
           onDetails: () {},
           onLens: () {},
           onClose: () {},
@@ -215,8 +246,7 @@ void main() {
               rules: rules,
               asking: asking,
               onAsking: () {},
-              onRules: () {},
-              onDetails: () {},
+                  onDetails: () {},
               onLens: () {},
               onClose: () {},
             ),
@@ -226,7 +256,7 @@ void main() {
       expect(find.text('220 €'), findsOneWidget);
       expect(find.text('Lens'), findsOneWidget);
       expect(find.textContaining('130 €'), findsOneWidget);
-      expect(find.text('COMPRA'),
+      expect(find.text('Compra'),
           asking == null ? findsNothing : findsOneWidget);
       expect(tester.takeException(), isNull);
     });

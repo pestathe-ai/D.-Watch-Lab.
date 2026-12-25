@@ -81,6 +81,7 @@ class Storage {
   static const _kMinMargin = 'live_min_margin';
   static const _kFee = 'live_fee_percent';
   static const _kCosts = 'live_fixed_costs';
+  static const _kResale = 'live_resale';
 
   /// Regole del Mercatino live (guadagno minimo e spese).
   Future<DealRules> loadRules() async {
@@ -89,6 +90,7 @@ class Storage {
       minMargin: await _prefs.getDouble(_kMinMargin) ?? d.minMargin,
       feePercent: await _prefs.getDouble(_kFee) ?? d.feePercent,
       fixedCosts: await _prefs.getDouble(_kCosts) ?? d.fixedCosts,
+      resale: await _prefs.getBool(_kResale) ?? d.resale,
     );
   }
 
@@ -96,6 +98,7 @@ class Storage {
     await _prefs.setDouble(_kMinMargin, r.minMargin);
     await _prefs.setDouble(_kFee, r.feePercent);
     await _prefs.setDouble(_kCosts, r.fixedCosts);
+    await _prefs.setBool(_kResale, r.resale);
   }
 
   static const _kFastModel = 'fast_model';

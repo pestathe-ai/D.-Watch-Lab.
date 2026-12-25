@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/appraisal.dart';
 import '../services/storage.dart';
 import 'result_screen.dart';
+import '../theme_colors.dart';
 
 /// Somma i valori della collezione (probabile, minimo, massimo).
 ({double likely, double low, double high}) collectionTotals(
@@ -213,8 +214,8 @@ class _WatchTile extends StatelessWidget {
                             style: TextStyle(
                                 fontSize: 12,
                                 color: delta > 0
-                                    ? const Color(0xFF6BCB8B)
-                                    : const Color(0xFFE57373)),
+                                    ? AppColors.good
+                                    : AppColors.bad),
                           ),
                         ],
                       ],
@@ -226,7 +227,7 @@ class _WatchTile extends StatelessWidget {
                 const Padding(
                   padding: EdgeInsets.only(left: 6),
                   child: Icon(Icons.warning_amber_rounded,
-                      color: Color(0xFFE57373), size: 20),
+                      color: AppColors.bad, size: 20),
                 ),
               const Icon(Icons.chevron_right),
             ],

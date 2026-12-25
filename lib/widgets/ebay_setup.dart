@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../services/ebay_client.dart';
 import '../services/storage.dart';
+import '../theme_colors.dart';
 
 const ebayKeysUrl = 'https://developer.ebay.com/my/keys';
 
@@ -108,7 +109,7 @@ class _EbaySetupCardState extends State<EbaySetupCard> {
                       style: t.textTheme.titleMedium),
                 ),
                 if (connected)
-                  const Icon(Icons.check_circle, color: Color(0xFF6BCB8B)),
+                  const Icon(Icons.check_circle, color: AppColors.good),
               ],
             ),
             const SizedBox(height: 8),

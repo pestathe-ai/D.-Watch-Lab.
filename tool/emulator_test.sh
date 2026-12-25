@@ -8,6 +8,11 @@ flutter build apk --debug --target-platform android-x64 >build.log 2>&1 || { tai
     sleep 1
   done ) &
 GRANT=$!
+# Cattura le anteprime quando il test le annuncia.
+mkdir -p shots
+( adb logcat -c; adb logcat -v raw | grep --line-buffered -o 'SHOT:[a-z0-9-]*' | while IFS=: read -r _ n; do
+    sleep 1; adb exec-out screencap -p </dev/null > "shots/$n.png"
+  done ) &
 if ! timeout 1200 flutter test integration_test/live_camera_test.dart -d emulator-5554 --reporter expanded 2>&1 | tee x.log; then
   { grep -n -i -E 'error|failed|exception|Expected|Actual|\.dart:[0-9]+' x.log | tail -30
     adb logcat -d | grep -i -E 'FATAL|mlkit|CameraX|flutter' | tail -20; } \
