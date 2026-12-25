@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../live/live_logic.dart';
 import '../models/appraisal.dart';
 import '../services/appraisal_runner.dart';
 import '../services/prompt.dart';
@@ -630,7 +631,10 @@ class _Header extends StatelessWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                'Identificazione: certezza $level (${a.confidence}%)',
+                exactModel(a)
+                    ? 'Identificazione: certezza $level (${a.confidence}%)'
+                    : 'Marca e tipo: certezza $level (${a.confidence}%). '
+                        'Modello esatto non letto.',
                 style: TextStyle(color: c, fontWeight: FontWeight.w600),
               ),
             ),
@@ -688,7 +692,10 @@ class _PriceCard extends StatelessWidget {
                 duration: const Duration(milliseconds: 700),
                 curve: Curves.easeOutCubic,
                 builder: (_, v, __) => Text(
-                    likely == null ? '—' : formatMoney(v, a.currency),
+                    likely == null
+                        ? '—'
+                        : '${exactModel(a) ? '' : 'Circa '}'
+                            '${formatMoney(v, a.currency)}',
                     style: t.textTheme.displaySmall?.copyWith(
                         color: t.colorScheme.primary,
                         fontWeight: FontWeight.w700)),
@@ -713,7 +720,9 @@ class _PriceCard extends StatelessWidget {
               Text(
                   'Mediana ponderata di ${m.count} annunci eBay attivi '
                   '(${m.scanned} letti, scartati quelli fuori scala o non '
-                  'pertinenti). Affidabilità: ${m.reliability}.',
+                  'pertinenti), a prezzi richiesti e non di vendita. '
+                  '${exactModel(a) ? 'Affidabilità: ${m.reliability}.' : 'È il valore di orologi simili: per il tuo serve il codice, di solito sul fondello.'}'
+                  '${(a.condition ?? '').isEmpty ? '' : ' Non tiene conto delle condizioni.'}',
                   style: muted),
               if (m.newMedian != null) ...[
                 const SizedBox(height: 6),

@@ -157,6 +157,17 @@ bool modelKnown(WatchAppraisal a) =>
 /// Sa il codice esatto, oppure solo il tipo di orologio ("Seiko 5 Automatic")?
 bool exactModel(WatchAppraisal a) => (a.reference ?? '').trim().isNotEmpty;
 
+/// Una riga di dettagli già noti: "anni '60 · carica manuale · acciaio".
+String quickFacts(WatchAppraisal a) => [
+      a.era,
+      a.movement,
+      if ((a.caliber ?? '').isNotEmpty)
+        a.caliber!.toLowerCase().startsWith('cal')
+            ? a.caliber
+            : 'calibro ${a.caliber}',
+      a.caseMaterial,
+    ].whereType<String>().where((s) => s.trim().isNotEmpty).join(' · ');
+
 /// Riconoscimento debole: vale la pena un secondo parere.
 bool needsSecondLook(WatchAppraisal a) => !modelKnown(a) || a.confidence < 60;
 

@@ -232,6 +232,8 @@ $_identifyFields'''
 const _identifyFields = '''
 {"is_watch": true, "dial_text": [], "brand": "", "model": "",
  "reference": null, "era": "", "confidence": 0,
+ "movement": "", "caliber": null, "case_material": "", "condition": "",
+ "authenticity_note": "",
  "search_query": "", "must_groups": [], "must_words": [], "exclude_words": [],
  "price_low": 0, "price_high": 0}
 - dial_text: PRIMA DI TUTTO trascrivi ogni scritta e simbolo leggibile su
@@ -244,6 +246,15 @@ const _identifyFields = '''
   "7S26-0020"), altrimenti null. Non indovinarlo mai.
 - era: anno o decennio stimato (es. "anni 40").
 - confidence: intero da 0 a 100 (es. 85), quanto sei sicuro di marca e modello.
+- movement: "carica manuale", "automatico" o "quarzo"; "" se non si capisce.
+- caliber: solo se inciso e leggibile (es. "490"), altrimenti null.
+- case_material: 1-3 parole (es. "acciaio"); "" se non si capisce.
+- condition: massimo 10 parole, solo difetti che VEDI (es. "macchie sul bordo
+  del quadrante"); "" se non ne vedi.
+- authenticity_note: solo se ci sono più foto dello stesso orologio, massimo
+  18 parole: calibro, codice e quadrante sono coerenti tra loro? Altrimenti "".
+- Le foto dopo la prima mostrano fondello o movimento dello stesso orologio:
+  leggi referenza, calibro e materiale incisi, anche se capovolti.
 - search_query: come un venditore titolerebbe l'annuncio su eBay per QUESTO
   tipo di orologio (es. "Seiko 5 automatic 21 jewels vintage square").
 - must_groups: 1-3 gruppi di sinonimi, dal più importante. Il titolo di un

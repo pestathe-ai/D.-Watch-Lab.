@@ -182,7 +182,7 @@ class GeminiClient {
         {
           'role': 'user',
           'parts': [
-            for (final p in photos.take(2))
+            for (final p in photos.take(3))
               {
                 'inline_data': {
                   'mime_type': p.mimeType,

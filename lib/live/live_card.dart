@@ -23,6 +23,9 @@ class LiveValueCard extends StatelessWidget {
   final VoidCallback onAsking;
   final VoidCallback onDetails;
   final VoidCallback onLens;
+
+  /// Aggiunge la foto di fondello o movimento allo stesso orologio.
+  final VoidCallback onBack;
   final VoidCallback onClose;
 
   const LiveValueCard({
@@ -36,6 +39,7 @@ class LiveValueCard extends StatelessWidget {
     required this.onAsking,
     required this.onDetails,
     required this.onLens,
+    required this.onBack,
     required this.onClose,
   });
 
@@ -58,6 +62,9 @@ class LiveValueCard extends StatelessWidget {
         ? '${a.market!.count} annunci eBay, prezzi richiesti'
         : 'Stima dell\'IA, da verificare';
     final max = maxBuyPrice(a, rules);
+    final facts = quickFacts(a);
+    final flaw = (a.condition ?? '').trim();
+    final coherence = a.authenticityNote.trim();
     return Material(
       color: t.colorScheme.surface,
       borderRadius: BorderRadius.circular(16),
@@ -125,6 +132,14 @@ class LiveValueCard extends StatelessWidget {
                   icon: const Icon(Icons.close)),
             ]),
             const SizedBox(height: 12),
+            if (facts.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(facts,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: body),
+              ),
             if (known) ...[
               if (hasRange)
                 Text(
@@ -133,7 +148,7 @@ class LiveValueCard extends StatelessWidget {
                         : 'Orologi di questo tipo: $range',
                     style: body),
               if (!exactModel(a) && !pending)
-                Text('Per quello esatto inquadra il codice sul fondello.',
+                Text('Per quello esatto tocca Fondello.',
                     style: quiet),
               Text(pending ? 'Prima stima, controllo i prezzi…' : source,
                   style: quiet),
@@ -155,7 +170,7 @@ class LiveValueCard extends StatelessWidget {
                       style: body),
                 ),
             ] else ...[
-              Text('Inquadra il codice sul fondello, oppure prova con Lens.',
+              Text('Tocca Fondello per leggere il codice, oppure prova con Lens.',
                   style: body),
               if (hasRange)
                 Text('Altri ${a.brand}: $range, non è il valore di questo.',
@@ -165,12 +180,24 @@ class LiveValueCard extends StatelessWidget {
               const SizedBox(height: 8),
               _Judgement(a: a, asking: asking!, rules: rules),
             ],
+            if (flaw.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              _Note(
+                  icon: Icons.info_outline,
+                  text: '$flaw. Il prezzo medio non ne tiene conto.'),
+            ],
+            if (coherence.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(coherence,
+                  maxLines: 3, overflow: TextOverflow.ellipsis, style: quiet),
+            ],
             if (timing.isNotEmpty)
               Text('Tempi: $timing', style: quiet),
             const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Row(children: [
+                _Action(Icons.flip_camera_android, 'Fondello', onBack),
                 _Action(Icons.image_search, 'Lens', onLens),
                 _Action(
                     Icons.sell_outlined,

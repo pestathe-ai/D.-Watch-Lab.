@@ -80,12 +80,13 @@ Future<void> warmUp(Storage storage) async {
 
 /// Valore rapido di un orologio. Chiama [onUpdate] appena sa qualcosa: prima
 /// il riconoscimento con la stima dell'IA, poi i prezzi di eBay.
-Future<WatchAppraisal> quickValue(Storage storage, File photo,
+Future<WatchAppraisal> quickValue(Storage storage, List<File> photos,
     {void Function(String)? onStatus,
     void Function(WatchAppraisal)? onUpdate}) async {
   final settings = await storage.loadSettings();
   if (settings.apiKey.trim().isEmpty) throw MissingKeyException();
-  final inputs = await loadPhotos([photo], [_label]);
+  final inputs = await loadPhotos(
+      photos, [for (final _ in photos) _label]);
   final main = GeminiClient(settings.apiKey.trim(), client: _net);
   final backups = await storage.loadBackupKeys();
   final alt = await storage.loadAlt();

@@ -20,7 +20,9 @@ import 'table_screen.dart';
 /// Un orologio già valutato in questa sessione.
 class LiveFind {
   WatchAppraisal appraisal;
-  final File photo;
+  /// La prima è il quadrante, poi fondello o movimento.
+  List<File> photos;
+  File get photo => photos.first;
   double? asking;
 
   /// Il prezzo è ancora provvisorio: eBay o il secondo parere sono in corso.
@@ -28,7 +30,7 @@ class LiveFind {
 
   /// Tempi in secondi, per capire dove si perde tempo.
   String timing = '';
-  LiveFind(this.appraisal, this.photo);
+  LiveFind(this.appraisal, this.photos);
 }
 
 /// Mercatino live: inquadri un orologio e compare quanto vale.
@@ -63,6 +65,9 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   LiveFind? current;
 
   bool auto = true;
+
+  /// Orologio a cui aggiungere la foto del fondello.
+  LiveFind? _addTo;
   int _autoCount = 0;
   bool torch = false;
   bool busy = false;
@@ -220,7 +225,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       framesDone++;
       detectorError = null;
       setState(() => boxes = list);
-      if (pick != null && auto && !busy) {
+      if (pick != null && auto && !busy && _addTo == null) {
         if (_autoCount >= autoLimit) {
           setState(() {
             auto = false;
@@ -257,25 +262,36 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     String secs() => (clock.elapsedMilliseconds / 1000)
         .toStringAsFixed(1)
         .replaceAll('.', ',');
-    LiveFind? find;
+    final target = _addTo;
+    LiveFind? find = target;
+    if (target != null) setState(() => status = 'Leggo il fondello…');
     try {
       final shot = File((await c.takePicture()).path);
       final photo = await cropPhoto(shot, rect);
       unawaited(shot.delete().then((_) {}, onError: (_) {}));
+      // Due foto dietro al massimo: bastano fondello e movimento.
+      final photos = target == null
+          ? [photo]
+          : [target.photo, ...target.photos.skip(1).take(1), photo];
       final photoTime = secs();
       var firstTime = '';
-      final a = await quickValue(widget.storage, photo, onUpdate: (v) {
+      final a = await quickValue(widget.storage, photos, onUpdate: (v) {
         if (!mounted) return;
         setState(() {
           final f = find;
           if (f != null) {
-            f.appraisal = v;
+            if (firstTime.isEmpty) firstTime = secs();
+            f
+              ..appraisal = v
+              ..photos = photos
+              ..pending = true;
+            current = f;
             return;
           }
           // Appena sa che orologio è lo mostra, il prezzo si affina dopo.
           firstTime = secs();
           HapticFeedback.mediumImpact();
-          final n = find = LiveFind(v, photo)..pending = true;
+          final n = find = LiveFind(v, photos)..pending = true;
           finds.insert(0, n);
           // I numeri dei riquadri valgono solo con la stessa fotocamera.
           if (id != null && mine == _session) _byId[id] = n;
@@ -309,6 +325,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() {
+          _addTo = null;
           find?.pending = false;
           busy = false;
           _busyRect = null;
@@ -321,6 +338,10 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   void _tap(Offset p, Rect view) {
     final n = toNorm(p, view);
     cam?.setFocusPoint(n).catchError((_) {});
+    if (_addTo != null) {
+      _evaluate(rectAround(n, _aspect, width: 0.8), null);
+      return;
+    }
     final hit = boxes.where((b) => b.rect.contains(n)).toList()
       ..sort((a, b) => (a.rect.width * a.rect.height)
           .compareTo(b.rect.width * b.rect.height));
@@ -350,9 +371,12 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
 
   Future<void> _details(LiveFind f) async {
     await _away<void>(() async {
-      const labels = ['Quadrante'];
+      final labels = [
+        'Quadrante',
+        for (final _ in f.photos.skip(1)) 'Fondello o movimento',
+      ];
       final r = await analyze(context,
-          storage: widget.storage, photos: [f.photo], labels: labels);
+          storage: widget.storage, photos: f.photos, labels: labels);
       if (r == null || !mounted) return;
       final saved = await Navigator.push<bool>(
           context,
@@ -361,7 +385,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                     storage: widget.storage,
                     appraisal: r.appraisal,
                     detailed: r.detailed,
-                    photos: [f.photo],
+                    photos: f.photos,
                     labels: labels,
                   )));
       if (saved == true) widget.onSaved();
@@ -591,7 +615,10 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     final refining = busy && f != null && f.pending;
     final text = busy
         ? (refining ? null : status)
-        : message ??
+        : _addTo != null
+            ? 'Gira l\'orologio e tocca il codice sul fondello o il '
+                'movimento.'
+            : message ??
             (f != null
                 ? null
                 : auto
@@ -624,7 +651,16 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             ]),
           ),
         // Mentre valuta il prossimo, il valore di prima confonderebbe.
-        if (f != null && (!busy || refining))
+        if (_addTo != null && !busy)
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.tonal(
+                style: FilledButton.styleFrom(minimumSize: const Size(96, 48)),
+                onPressed: () => setState(() => _addTo = null),
+                child: const Text('Annulla')),
+          ),
+        if (f != null && _addTo == null && (!busy || refining) ||
+            f != null && refining)
           LiveValueCard(
             appraisal: f.appraisal,
             rules: rules,
@@ -635,9 +671,13 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             onAsking: () => _askPrice(f),
             onDetails: () => _details(f),
             onLens: () => _lens(f),
+            onBack: () => setState(() {
+              _addTo = f;
+              message = null;
+            }),
             onClose: () => setState(() => current = null),
           ),
-        if (!busy) ...[
+        if (!busy && _addTo == null) ...[
         const SizedBox(height: 8),
         Row(children: [
           Expanded(

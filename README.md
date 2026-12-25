@@ -4,6 +4,14 @@ App Android che stima il valore di un orologio dalle foto, usando l'IA
 Google Gemini (piano gratuito). Ispirata al Watch Scanner di Chrono24, con in più
 foto multiple, modelli alternativi e segnali di possibile falso.
 
+## Novità v0.9
+- Più dettagli nella stessa risposta: epoca, carica, calibro, materiale e
+  difetti visibili.
+- **Fondello**: aggiunge la foto di fondello o movimento allo stesso orologio,
+  legge codice e calibro e controlla se sono coerenti.
+- Valutazione più onesta: se il codice non è letto scrive "Circa" e spiega che
+  è il valore di orologi simili.
+
 ## Novità v0.8.1
 - Riconosce anche i vintage senza nome preciso (es. "Seiko 5 Automatic
   quadrato") e li confronta solo con annunci dello stesso tipo. Il codice

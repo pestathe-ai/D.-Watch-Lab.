@@ -55,6 +55,7 @@ class WatchAppraisal {
   final String model;
   final String? reference;
   final String? caliber;
+  final String? movement;
   final String? era;
   final String? caseMaterial;
   final String? dial;
@@ -90,6 +91,7 @@ class WatchAppraisal {
     required this.model,
     this.reference,
     this.caliber,
+    this.movement,
     this.era,
     this.caseMaterial,
     this.dial,
@@ -170,6 +172,7 @@ class WatchAppraisal {
       model: _str(j['model']) ?? '',
       reference: _str(j['reference']),
       caliber: _str(j['caliber']),
+      movement: _str(j['movement']),
       era: _str(j['era']),
       caseMaterial: _str(j['case_material']),
       dial: _str(j['dial']),
@@ -218,6 +221,7 @@ class WatchAppraisal {
         'model': model,
         'reference': reference,
         'caliber': caliber,
+        'movement': movement,
         'era': era,
         'case_material': caseMaterial,
         'dial': dial,

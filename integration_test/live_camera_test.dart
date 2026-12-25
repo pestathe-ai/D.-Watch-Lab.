@@ -79,20 +79,35 @@ void main() {
     await capture('1-pronto');
     s.preview(working: 'Riconosco l\'orologio…');
     await capture('2-analisi');
-    final find1 = LiveFind(watch('Diver 200m'), crop);
+    final find1 = LiveFind(watch('Diver 200m'), [crop]);
     s.preview(find: find1);
     await capture('3-valore');
     find1.asking = 170;
     s.preview(find: find1);
     await capture('4-prezzo');
-    s.preview(find: LiveFind(watch(''), crop));
+    s.preview(find: LiveFind(watch(''), [crop]));
     await capture('5-sconosciuto');
-    s.preview(find: LiveFind(watch('Diver 200m', confidence: 45), crop));
+    s.preview(find: LiveFind(watch('Diver 200m', confidence: 45), [crop]));
     await capture('6-incerto');
 
-    final slow = LiveFind(watch('5 Automatic quadrato'), crop)..pending = true;
+    final slow = LiveFind(watch('5 Automatic quadrato'), [crop])..pending = true;
     s.preview(find: slow, working: 'x');
     await capture('7-provvisorio');
+    final full = LiveFind(
+        WatchAppraisal.fromJson(watch('Diver 200m').toJson()
+          ..addAll({
+            'era': "anni '60",
+            'movement': 'carica manuale',
+            'caliber': '490',
+            'case_material': 'acciaio',
+            'condition': 'Macchie sul bordo del quadrante',
+            'authenticity_note':
+                'Calibro e codice del fondello sono coerenti tra loro.',
+          })),
+        [crop])
+      ..timing = 'foto 0,9 s, nome 2,8 s, prezzo 4,1 s';
+    s.preview(find: full);
+    await capture('8-dettagli');
     s.preview();
 
     // La foto si può passare a Google Lens (o al menu Condividi).

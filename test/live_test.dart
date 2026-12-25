@@ -170,12 +170,38 @@ void main() {
           onAsking: () {},
           onDetails: () {},
           onLens: () {},
+              onBack: () {},
           onClose: () {},
         ),
       ),
     ));
     expect(find.text('Circa 220 €'), findsOneWidget);
     expect(find.textContaining('fondello'), findsOneWidget);
+  });
+
+  test('dettagli rapidi letti dalla risposta', () {
+    final a = WatchAppraisal.fromJson({
+      'brand': 'Longines',
+      'reference': '8490-1',
+      'era': "anni '60",
+      'movement': 'carica manuale',
+      'caliber': '490',
+      'case_material': 'acciaio',
+    });
+    expect(quickFacts(a),
+        "anni '60 · carica manuale · calibro 490 · acciaio");
+    expect(quickFacts(WatchAppraisal.fromJson(a.toJson())), quickFacts(a));
+    expect(quickFacts(WatchAppraisal.fromJson({'brand': 'X'})), '');
+    expect(exactModel(a), isTrue);
+  });
+
+  test('referenza scritta con spazio o trattino', () {
+    final m = matchListings([
+      for (final t in ['Longines 8490 1', 'Longines ref. 8490-1', 'Longines 84901'])
+        Listing(title: t, price: 400, url: t),
+      const Listing(title: 'Longines Flagship', price: 900, url: 'f'),
+    ], brand: 'Longines', model: '', reference: '8490-1');
+    expect(m.length, 3);
   });
 
   test('certezza scritta da 0 a 1 o da 0 a 100', () {
@@ -241,6 +267,7 @@ void main() {
           onAsking: () {},
           onDetails: () {},
           onLens: () {},
+              onBack: () {},
           onClose: () {},
         ),
       ),
@@ -308,6 +335,7 @@ void main() {
           onAsking: () {},
           onDetails: () {},
           onLens: () {},
+              onBack: () {},
           onClose: () {},
         ),
       ),
@@ -326,6 +354,7 @@ void main() {
           onAsking: () {},
           onDetails: () {},
           onLens: () {},
+              onBack: () {},
           onClose: () {},
         ),
       ),
@@ -353,6 +382,7 @@ void main() {
               onAsking: () {},
                   onDetails: () {},
               onLens: () {},
+              onBack: () {},
               onClose: () {},
             ),
           ),

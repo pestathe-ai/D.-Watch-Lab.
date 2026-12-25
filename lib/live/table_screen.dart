@@ -64,14 +64,14 @@ class _TableScreenState extends State<TableScreen> {
     });
     try {
       final photo = await cropPhoto(widget.photo, w.rect);
-      final a = await quickValue(widget.storage, photo, onStatus: _say);
+      final a = await quickValue(widget.storage, [photo], onStatus: _say);
       if (!mounted) return;
       if (!a.isWatch) {
         setState(() => error =
             'Troppo piccolo per riconoscerlo: inquadralo da vicino.');
         return;
       }
-      Navigator.pop(context, LiveFind(a, photo));
+      Navigator.pop(context, LiveFind(a, [photo]));
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     } finally {
