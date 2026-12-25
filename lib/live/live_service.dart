@@ -4,6 +4,7 @@ import 'dart:ui' show Offset, Rect, Size;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -136,3 +137,9 @@ Future<List<TableWatch>> scanTable(Storage storage, File photo,
       ),
   ], onStatus: onStatus);
 }
+
+/// Apre Google Lens (gratis) con la foto dell'orologio già ritagliata.
+/// Restituisce "lens", oppure "menu" se l'app Google non c'è.
+Future<String?> openLens(File photo) =>
+    const MethodChannel('dwatchlab/lens')
+        .invokeMethod<String>('search', photo.path);

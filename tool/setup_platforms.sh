@@ -42,6 +42,9 @@ subprojects {
 KTS
 fi
 
+# Pulsante "Cerca con Lens"
+python3 tool/patch_android.py
+
 # iOS: permessi foto/fotocamera (solo su macOS)
 if [ "$(uname)" = "Darwin" ]; then
   PL=ios/Runner/Info.plist

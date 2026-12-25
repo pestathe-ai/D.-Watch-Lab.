@@ -13,6 +13,7 @@ class LiveValueCard extends StatelessWidget {
   final VoidCallback onAsking;
   final VoidCallback onRules;
   final VoidCallback onDetails;
+  final VoidCallback onLens;
   final VoidCallback onClose;
 
   const LiveValueCard({
@@ -23,6 +24,7 @@ class LiveValueCard extends StatelessWidget {
     required this.onAsking,
     required this.onRules,
     required this.onDetails,
+    required this.onLens,
     required this.onClose,
   });
 
@@ -93,6 +95,10 @@ class LiveValueCard extends StatelessWidget {
             Wrap(
               spacing: 4,
               children: [
+                TextButton.icon(
+                    onPressed: onLens,
+                    icon: const Icon(Icons.image_search, size: 18),
+                    label: const Text('Cerca con Lens')),
                 TextButton.icon(
                     onPressed: onAsking,
                     icon: const Icon(Icons.sell_outlined, size: 18),

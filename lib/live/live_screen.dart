@@ -339,6 +339,16 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _lens(LiveFind f) async {
+    try {
+      await openLens(f.photo);
+    } catch (_) {
+      if (mounted) {
+        setState(() => message = 'Google Lens non si apre su questo telefono.');
+      }
+    }
+  }
+
   Future<void> _scanTable() async {
     final c = cam;
     if (c == null || busy) return;
@@ -560,6 +570,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             onAsking: () => _askPrice(f),
             onRules: _editRules,
             onDetails: () => _details(f),
+            onLens: () => _lens(f),
             onClose: () => setState(() => current = null),
           ),
         const SizedBox(height: 8),

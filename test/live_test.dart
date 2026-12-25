@@ -170,12 +170,14 @@ void main() {
               onAsking: () {},
               onRules: () {},
               onDetails: () {},
+              onLens: () {},
               onClose: () {},
             ),
           ),
         ),
       ));
       expect(find.text('220 €'), findsOneWidget);
+      expect(find.text('Cerca con Lens'), findsOneWidget);
       expect(find.textContaining('130 €'), findsOneWidget);
       expect(find.text('COMPRA'),
           asking == null ? findsNothing : findsOneWidget);

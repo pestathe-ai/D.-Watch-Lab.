@@ -40,5 +40,8 @@ void main() {
     }
     expect(s.framesDone, greaterThanOrEqualTo(before + 5));
     expect(tester.takeException(), isNull);
+
+    // La foto si può passare a Google Lens (o al menu Condividi).
+    expect(await openLens(crop), isIn(['lens', 'menu']));
   });
 }
