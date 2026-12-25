@@ -80,7 +80,6 @@ https://developer.ebay.com/my/keys (Impostazioni → Prezzi reali da eBay).
 - Il piano gratuito di Gemini ha limiti di richieste al minuto/giorno e Google
   può usare le foto per migliorare i suoi modelli.
 - I segnali di falso non sostituiscono l'esame di un perito.
-- Senza secret di firma l'APK è firmato con una chiave di debug conservata nella
-  cache di GitHub: se la cache scade, il nuovo APK va installato dopo aver
-  disinstallato il vecchio. Per firme stabili aggiungi i secret
-  `SIGNING_KEYSTORE_B64` e `SIGNING_PASSWORD` (alias `app`).
+- Dalla v0.7 l'APK è firmato con una chiave privata fissa (secret del
+  repository): gli aggiornamenti si installano sopra. Solo il passaggio da una
+  versione precedente richiede di disinstallare, perdendo collezione e chiavi.

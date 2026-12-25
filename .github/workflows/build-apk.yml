@@ -52,12 +52,6 @@ jobs:
             exit 1
           fi
 
-      - name: Restore debug signing key
-        uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: android-debug-keystore-v1
-
       - name: Build APK
         run: |
           set -o pipefail
@@ -68,9 +62,8 @@ jobs:
             exit 1
           fi
 
-      # Firma: se il repository ha i secret SIGNING_KEYSTORE_B64 e
-      # SIGNING_PASSWORD usa quella chiave privata; altrimenti resta la chiave
-      # di debug di Flutter, conservata in cache tra una build e l'altra.
+      # Firma con la chiave privata nei secret SIGNING_KEYSTORE_B64 e
+      # SIGNING_PASSWORD (alias app). Senza, da main non si pubblica nulla.
       - name: Sign APKs
         env:
           KS_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
@@ -86,7 +79,11 @@ jobs:
             done
             rm -f "$RUNNER_TEMP/app.jks"
           else
-            echo "Nessun secret di firma: uso la chiave di debug in cache."
+            if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+              echo "::error title=firma::Mancano i secret SIGNING_KEYSTORE_B64 e SIGNING_PASSWORD: non pubblico con una chiave temporanea."
+              exit 1
+            fi
+            echo "Prova senza secret: resta la chiave di debug."
           fi
           for f in build/app/outputs/flutter-apk/*-release.apk; do
             "${BT}apksigner" verify --print-certs "$f" | head -3
