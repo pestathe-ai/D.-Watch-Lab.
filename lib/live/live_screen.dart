@@ -607,11 +607,12 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             onLens: () => _lens(f),
             onClose: () => setState(() => current = null),
           ),
+        if (!busy) ...[
         const SizedBox(height: 8),
         Row(children: [
           Expanded(
             child: FilledButton.tonalIcon(
-                onPressed: cam == null || busy ? null : _scanTable,
+                onPressed: cam == null ? null : _scanTable,
                 icon: const Icon(Icons.grid_view),
                 label: const Text('Tutto il banco',
                     maxLines: 1, overflow: TextOverflow.ellipsis)),
@@ -626,6 +627,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
                     child: const Icon(Icons.history))),
           ],
         ]),
+        ],
       ],
     );
   }

@@ -211,6 +211,24 @@ void main() {
     expect(r.single.name, 'X');
   });
 
+  testWidgets('modello incerto: il valore è un forse', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: LiveValueCard(
+          appraisal: watch(confidence: 45),
+          rules: const DealRules(),
+          onAsking: () {},
+          onDetails: () {},
+          onLens: () {},
+          onClose: () {},
+        ),
+      ),
+    ));
+    expect(find.text('Forse 220 €'), findsOneWidget);
+    expect(find.text('220 €'), findsNothing);
+  });
+
   testWidgets('scheda con la sola marca non mostra un valore', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: buildTheme(),

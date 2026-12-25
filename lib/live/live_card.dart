@@ -81,12 +81,18 @@ class LiveValueCard extends StatelessWidget {
                       if (known && value != null)
                         FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text(formatMoney(value, a.currency),
+                          child: Text(
+                              '${a.confidence < 60 ? 'Forse ' : ''}'
+                              '${formatMoney(value, a.currency)}',
                               maxLines: 1,
                               style: t.textTheme.displaySmall?.copyWith(
                                   height: 1.1,
-                                  color: t.colorScheme.primary,
-                                  fontWeight: FontWeight.w700,
+                                  color: a.confidence < 60
+                                      ? AppColors.warn
+                                      : t.colorScheme.primary,
+                                  fontWeight: a.confidence < 60
+                                      ? FontWeight.w500
+                                      : FontWeight.w700,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures()
                                   ])),
