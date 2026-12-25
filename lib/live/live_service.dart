@@ -85,7 +85,7 @@ Future<WatchAppraisal> quickValue(Storage storage, File photo,
     }
   }
 
-  final a = await tryInOrder<WatchAppraisal>([
+  var a = await tryInOrder<WatchAppraisal>([
     ('', () => fast(main)),
     (
       'Riprovo con un altro modello…',
@@ -101,6 +101,18 @@ Future<WatchAppraisal> quickValue(Storage storage, File photo,
       ),
   ], onStatus: onStatus);
   if (!a.isWatch) return a;
+  if (needsSecondLook(a)) {
+    // Il modello veloce non è sicuro: chiedo a quello più preciso.
+    onStatus?.call('Guardo meglio il modello…');
+    try {
+      a = better(
+          a,
+          await main.identify(
+              model: await _mainModel(main, settings), photos: inputs));
+    } catch (_) {
+      // Quota finita o rete lenta: tengo il primo risultato.
+    }
+  }
   final (r, _) = await addMarketPrice(storage, a, onStatus: onStatus);
   return r;
 }

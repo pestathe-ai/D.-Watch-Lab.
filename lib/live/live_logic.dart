@@ -140,9 +140,24 @@ class DealRules {
 
 enum Verdict { buy, haggle, leave, check }
 
+/// Con la sola marca il prezzo mescola modelli diversissimi: non è un valore.
+bool modelKnown(WatchAppraisal a) =>
+    a.model.trim().isNotEmpty || (a.reference ?? '').trim().isNotEmpty;
+
+/// Riconoscimento debole: vale la pena un secondo parere.
+bool needsSecondLook(WatchAppraisal a) => !modelKnown(a) || a.confidence < 60;
+
+/// Il migliore fra due riconoscimenti dello stesso orologio.
+WatchAppraisal better(WatchAppraisal a, WatchAppraisal b) {
+  if (!b.isWatch) return a;
+  if (modelKnown(a) != modelKnown(b)) return modelKnown(b) ? b : a;
+  return b.confidence > a.confidence ? b : a;
+}
+
 /// Prezzo massimo da pagare per avere il guadagno voluto. Parte dal valore
 /// basso della forbice, per prudenza. Null se non conviene a nessun prezzo.
 double? maxBuyPrice(WatchAppraisal a, DealRules r) {
+  if (!modelKnown(a)) return null;
   final base = a.displayLow ?? a.displayLikely;
   if (base == null) return null;
   final v = r.netFrom(base) - r.minMargin;
@@ -156,6 +171,7 @@ double? marginAt(WatchAppraisal a, double asking, DealRules r) {
 }
 
 Verdict judge(WatchAppraisal a, double asking, DealRules r) {
+  if (!modelKnown(a)) return Verdict.check;
   final likely = marginAt(a, asking, r);
   if (likely == null) return Verdict.check;
   if (likely < r.minMargin) {

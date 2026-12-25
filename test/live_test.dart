@@ -8,6 +8,7 @@ import 'package:d_watch_lab/main.dart' show buildTheme;
 import 'package:d_watch_lab/models/appraisal.dart';
 import 'package:d_watch_lab/models/market.dart';
 import 'package:d_watch_lab/services/gemini_client.dart';
+import 'package:d_watch_lab/services/prompt.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -91,6 +92,32 @@ void main() {
     });
   });
 
+  test('certezza scritta da 0 a 1 o da 0 a 100', () {
+    int c(String v) =>
+        WatchAppraisal.fromJson(extractJson('{"confidence": $v}')!).confidence;
+    expect(c('0.95'), 95);
+    expect(c('1'), 100);
+    expect(c('85'), 85);
+    expect(c('0'), 0);
+    expect(
+        parseTable(extractJson('{"watches":[{"box":[0,0,500,500],'
+                '"confidence":0.8}]}')!)
+            .single
+            .confidence,
+        80);
+  });
+
+  test('sola marca: niente prezzo massimo né COMPRA', () {
+    final j = watch().toJson()..['model'] = '';
+    final a = WatchAppraisal.fromJson(j);
+    expect(modelKnown(a), isFalse);
+    expect(needsSecondLook(a), isTrue);
+    expect(maxBuyPrice(a, rules), isNull);
+    expect(judge(a, 5, rules), Verdict.check);
+    expect(better(a, watch(confidence: 40)).model, 'Chronograph');
+    expect(better(watch(confidence: 40), a).model, 'Chronograph');
+  });
+
   group('affare', () {
     test('prezzo massimo prudente, dal valore basso', () {
       // 200 - 5% - 10 - 50 = 130
@@ -152,6 +179,26 @@ void main() {
     expect(r.single.name, 'X');
   });
 
+  testWidgets('scheda con la sola marca non mostra un valore', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: LiveValueCard(
+          appraisal: WatchAppraisal.fromJson(watch().toJson()..['model'] = ''),
+          rules: rules,
+          onAsking: () {},
+          onRules: () {},
+          onDetails: () {},
+          onLens: () {},
+          onClose: () {},
+        ),
+      ),
+    ));
+    expect(find.text('Modello non riconosciuto'), findsOneWidget);
+    expect(find.text('220 €'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   for (final asking in [null, 5.0]) {
     testWidgets('scheda su schermo piccolo e testo grande ($asking)',
         (tester) async {
@@ -177,7 +224,7 @@ void main() {
         ),
       ));
       expect(find.text('220 €'), findsOneWidget);
-      expect(find.text('Cerca con Lens'), findsOneWidget);
+      expect(find.text('Lens'), findsOneWidget);
       expect(find.textContaining('130 €'), findsOneWidget);
       expect(find.text('COMPRA'),
           asking == null ? findsNothing : findsOneWidget);

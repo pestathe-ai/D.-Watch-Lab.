@@ -106,6 +106,28 @@ confidence = quanto sei sicuro dell'identificazione (0-100).
 
 /// Estrae il primo oggetto JSON da una risposta (anche se dentro ```json).
 Map<String, dynamic>? extractJson(String text) {
+  final j = _firstJson(text);
+  if (j == null) return null;
+  _percent(j, 'confidence');
+  for (final e in [
+    if (j['watches'] is List) ...j['watches'] as List,
+    if (j['alternatives'] is List) ...j['alternatives'] as List,
+  ].whereType<Map>()) {
+    _percent(e, 'confidence');
+    _percent(e, 'probability');
+  }
+  return j;
+}
+
+/// I modelli a volte scrivono la certezza da 0 a 1 (0.95) invece che da 0 a
+/// 100: senza questa correzione 0.95 diventava "1%".
+void _percent(Map m, String key) {
+  final v = m[key];
+  final n = v is num ? v : num.tryParse('$v');
+  if (n != null && n > 0 && n <= 1) m[key] = (n * 100).round();
+}
+
+Map<String, dynamic>? _firstJson(String text) {
   var t = text.trim();
   final fence = RegExp(r'```(?:json)?\s*([\s\S]*?)```').firstMatch(t);
   if (fence != null) t = fence.group(1)!.trim();
@@ -216,6 +238,7 @@ const _identifyFields = '''
   marca. Se è un vintage senza nome di modello lascia "".
 - reference: codice solo se leggibile o certo, altrimenti null.
 - era: anno o decennio stimato (es. "anni 40").
+- confidence: intero da 0 a 100 (es. 85), quanto sei sicuro di marca e modello.
 - search_query: come un venditore titolerebbe l'annuncio su eBay per QUESTO
   tipo di orologio (es. "Jaeger LeCoultre vintage anni 40 carica manuale").
 - must_words: 2-5 parole di cui almeno una compare nel titolo di un annuncio

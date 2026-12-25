@@ -566,6 +566,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
           LiveValueCard(
             appraisal: f.appraisal,
             rules: rules,
+            photo: f.photo,
             asking: f.asking,
             onAsking: () => _askPrice(f),
             onRules: _editRules,
