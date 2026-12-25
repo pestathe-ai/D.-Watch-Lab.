@@ -45,7 +45,7 @@ void main() {
     expect(tester.takeException(), isNull);
 
     // Anteprime: lo script cattura lo schermo quando legge SHOT.
-    Future<void> shot(String name) async {
+    Future<void> capture(String name) async {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 250));
       }
@@ -76,19 +76,19 @@ void main() {
               date: DateTime(2026)),
         );
     s.preview();
-    await shot('1-pronto');
+    await capture('1-pronto');
     s.preview(working: 'Riconosco l\'orologio…');
-    await shot('2-analisi');
+    await capture('2-analisi');
     final find1 = LiveFind(watch('Diver 200m'), crop);
     s.preview(find: find1);
-    await shot('3-valore');
+    await capture('3-valore');
     find1.asking = 170;
     s.preview(find: find1);
-    await shot('4-prezzo');
+    await capture('4-prezzo');
     s.preview(find: LiveFind(watch(''), crop));
-    await shot('5-sconosciuto');
+    await capture('5-sconosciuto');
     s.preview(find: LiveFind(watch('Diver 200m', confidence: 45), crop));
-    await shot('6-incerto');
+    await capture('6-incerto');
 
     // La foto si può passare a Google Lens (o al menu Condividi).
     expect(await openLens(crop), isIn(['lens', 'menu']));
