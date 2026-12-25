@@ -14,6 +14,10 @@ class LiveValueCard extends StatelessWidget {
   /// La foto valutata: chiarisce a quale orologio si riferisce la scheda.
   final File? photo;
 
+  /// Sta ancora controllando il prezzo.
+  final bool pending;
+  final String timing;
+
   /// Prezzo chiesto dal venditore: facoltativo.
   final double? asking;
   final VoidCallback onAsking;
@@ -26,6 +30,8 @@ class LiveValueCard extends StatelessWidget {
     required this.appraisal,
     required this.rules,
     this.photo,
+    this.pending = false,
+    this.timing = '',
     this.asking,
     required this.onAsking,
     required this.onDetails,
@@ -82,7 +88,7 @@ class LiveValueCard extends StatelessWidget {
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                              '${a.confidence < 60 ? 'Forse ' : ''}'
+                              '${a.confidence < 60 ? 'Forse ' : exactModel(a) ? '' : 'Circa '}'
                               '${formatMoney(value, a.currency)}',
                               maxLines: 1,
                               style: t.textTheme.displaySmall?.copyWith(
@@ -120,9 +126,18 @@ class LiveValueCard extends StatelessWidget {
             ]),
             const SizedBox(height: 12),
             if (known) ...[
-              if (hasRange) Text('Di solito $range', style: body),
-              Text(source, style: quiet),
-              if (a.confidence < 60) ...[
+              if (hasRange)
+                Text(
+                    exactModel(a)
+                        ? 'Di solito $range'
+                        : 'Orologi di questo tipo: $range',
+                    style: body),
+              if (!exactModel(a) && !pending)
+                Text('Per quello esatto inquadra il codice sul fondello.',
+                    style: quiet),
+              Text(pending ? 'Prima stima, controllo i prezzi…' : source,
+                  style: quiet),
+              if (a.confidence < 60 && !pending) ...[
                 const SizedBox(height: 8),
                 _Note(
                     icon: Icons.help_outline,
@@ -150,6 +165,8 @@ class LiveValueCard extends StatelessWidget {
               const SizedBox(height: 8),
               _Judgement(a: a, asking: asking!, rules: rules),
             ],
+            if (timing.isNotEmpty)
+              Text('Tempi: $timing', style: quiet),
             const SizedBox(height: 4),
             Padding(
               padding: const EdgeInsets.only(right: 8),

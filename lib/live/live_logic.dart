@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui';
 
@@ -153,6 +154,9 @@ enum Verdict { buy, haggle, leave, check }
 bool modelKnown(WatchAppraisal a) =>
     a.model.trim().isNotEmpty || (a.reference ?? '').trim().isNotEmpty;
 
+/// Sa il codice esatto, oppure solo il tipo di orologio ("Seiko 5 Automatic")?
+bool exactModel(WatchAppraisal a) => (a.reference ?? '').trim().isNotEmpty;
+
 /// Riconoscimento debole: vale la pena un secondo parere.
 bool needsSecondLook(WatchAppraisal a) => !modelKnown(a) || a.confidence < 60;
 
@@ -264,4 +268,40 @@ TableWatch? bestOf(List<TableWatch> items) {
   final k = items.where((w) => w.known).toList()
     ..sort((a, b) => b.mid!.compareTo(a.mid!));
   return k.firstOrNull;
+}
+
+/// Prova più strade per la stessa risposta: parte con la prima e, se fallisce
+/// o non risponde entro [wait], avvia anche la successiva. Vince la prima che
+/// riesce, quindi una strada lenta non blocca tutto.
+Future<T> hedge<T>(List<Future<T> Function()> ways,
+    {Duration wait = const Duration(seconds: 5)}) {
+  final done = Completer<T>();
+  Object? firstError;
+  StackTrace? firstTrace;
+  Timer? timer;
+  var next = 0, failed = 0;
+  late void Function() start;
+  start = () {
+    timer?.cancel();
+    if (done.isCompleted || next >= ways.length) return;
+    final way = ways[next++];
+    if (next < ways.length) timer = Timer(wait, start);
+    Future<T>.sync(way).then((v) {
+      timer?.cancel();
+      if (!done.isCompleted) done.complete(v);
+    }, onError: (Object e, StackTrace t) {
+      firstError ??= e;
+      firstTrace ??= t;
+      failed++;
+      if (done.isCompleted) return;
+      if (failed == ways.length) {
+        timer?.cancel();
+        done.completeError(firstError!, firstTrace);
+      } else if (failed == next) {
+        start(); // nessun'altra in corso: inutile aspettare
+      }
+    });
+  };
+  start();
+  return done.future;
 }

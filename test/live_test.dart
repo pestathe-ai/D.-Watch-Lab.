@@ -14,11 +14,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-WatchAppraisal watch({int confidence = 85, bool market = true}) =>
+WatchAppraisal watch(
+        {int confidence = 85, bool market = true, bool exact = true}) =>
     WatchAppraisal(
       isWatch: true,
       brand: 'Ruhla',
       model: 'Chronograph',
+      reference: exact ? 'R-4' : null,
       confidence: confidence,
       priceLow: 180,
       priceHigh: 240,
@@ -93,6 +95,89 @@ void main() {
     });
   });
 
+  test('vintage per tipo: linea, epoca e forma, non tutta la marca', () {
+    Listing l(String t, double p) => Listing(title: t, price: p, url: t);
+    final all = [
+      for (var i = 0; i < 4; i++)
+        l('Vintage Seiko 5 Automatic square day date n$i', 80.0 + i),
+      l('Seiko 5 Sports SRPD55 new', 220),
+      l('Seiko Presage Cocktail', 350),
+      l('Vintage Seiko 5 round', 60),
+    ];
+    const groups = [
+      ['seiko 5'],
+      ['vintage', '21 jewels'],
+      ['square', 'quadrato'],
+    ];
+    final m = matchListings(all,
+        brand: 'Seiko',
+        model: '5 Automatic quadrato',
+        hints: const MarketHints(groups: groups));
+    expect(m.length, 4);
+    // Senza abbastanza annunci quadrati allarga la forma, non la linea.
+    final wide = matchListings(all.skip(1).toList(),
+        brand: 'Seiko',
+        model: '5 Automatic quadrato',
+        hints: const MarketHints(groups: groups));
+    expect(wide.length, 4);
+    expect(wide.any((e) => e.title.contains('Presage')), isFalse);
+    final a = WatchAppraisal.fromJson({'must_groups': groups});
+    expect(WatchAppraisal.fromJson(a.toJson()).hints.groups, groups);
+  });
+
+  group('strade in parallelo', () {
+    const w = Duration(milliseconds: 40);
+    test('una lenta non blocca', () async {
+      final t = Stopwatch()..start();
+      final r = await hedge<int>([
+        () => Future.delayed(const Duration(seconds: 2), () => 1),
+        () async => 2,
+      ], wait: w);
+      expect(r, 2);
+      expect(t.elapsedMilliseconds, lessThan(1000));
+    });
+    test('se la prima va bene la seconda non parte', () async {
+      var second = false;
+      final r = await hedge<int>([
+        () async => 1,
+        () async {
+          second = true;
+          return 2;
+        },
+      ], wait: w);
+      await Future<void>.delayed(w * 2);
+      expect(r, 1);
+      expect(second, isFalse);
+    });
+    test('se falliscono tutte dice il primo errore', () {
+      expect(
+          hedge<int>([
+            () async => throw StateError('a'),
+            () async => throw ArgumentError('b'),
+          ], wait: w),
+          throwsStateError);
+    });
+  });
+
+  testWidgets('solo il tipo: valore indicativo, senza inventare il codice',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(),
+      home: Scaffold(
+        body: LiveValueCard(
+          appraisal: watch(exact: false),
+          rules: const DealRules(),
+          onAsking: () {},
+          onDetails: () {},
+          onLens: () {},
+          onClose: () {},
+        ),
+      ),
+    ));
+    expect(find.text('Circa 220 €'), findsOneWidget);
+    expect(find.textContaining('fondello'), findsOneWidget);
+  });
+
   test('certezza scritta da 0 a 1 o da 0 a 100', () {
     int c(String v) =>
         WatchAppraisal.fromJson(extractJson('{"confidence": $v}')!).confidence;
@@ -109,7 +194,9 @@ void main() {
   });
 
   test('sola marca: niente prezzo massimo né COMPRA', () {
-    final j = watch().toJson()..['model'] = '';
+    final j = watch().toJson()
+      ..['model'] = ''
+      ..['reference'] = null;
     final a = WatchAppraisal.fromJson(j);
     expect(modelKnown(a), isFalse);
     expect(needsSecondLook(a), isTrue);
@@ -234,7 +321,7 @@ void main() {
       theme: buildTheme(),
       home: Scaffold(
         body: LiveValueCard(
-          appraisal: WatchAppraisal.fromJson(watch().toJson()..['model'] = ''),
+          appraisal: WatchAppraisal.fromJson(watch(exact: false).toJson()..['model'] = ''),
           rules: rules,
           onAsking: () {},
           onDetails: () {},

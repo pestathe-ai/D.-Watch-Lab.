@@ -161,6 +161,9 @@ class MarketHints {
   /// "anni 40"); usate quando il modello non ha un nome preciso.
   final List<String> must;
 
+  /// Gruppi di sinonimi, dal più importante: ne serve uno per gruppo.
+  final List<List<String>> groups;
+
   /// Annunci da scartare (es. collezioni moderne della stessa marca).
   final List<String> exclude;
 
@@ -171,13 +174,15 @@ class MarketHints {
   const MarketHints({
     this.query = '',
     this.must = const [],
+    this.groups = const [],
     this.exclude = const [],
     this.low,
     this.high,
   });
 
   String get cacheKey => normalize(
-      '$query | ${must.join(',')} | ${exclude.join(',')}');
+      '$query | ${must.join(',')} | ${exclude.join(',')}'
+      '${groups.isEmpty ? '' : ' | ${groups.map((g) => g.join(',')).join(';')}'}');
 }
 
 bool _hasWord(String normalizedTitle, String word) {
@@ -220,7 +225,17 @@ List<Listing> matchListings(
     if (withRef.length >= 3) return withRef;
   }
 
-  // 2) Altrimenti le parole chiave del modello (almeno 2/3).
+  // 2) Gruppi di sinonimi (linea, epoca, forma). Se gli annunci sono troppo
+  // pochi rinuncia all'ultimo gruppo, mai al primo.
+  for (var n = h.groups.length; n >= 1; n--) {
+    final m = pool.where((l) {
+      final t = normalize(l.title);
+      return h.groups.take(n).every((g) => g.any((w) => _hasWord(t, w)));
+    }).toList();
+    if (m.length >= 4) return m;
+  }
+
+  // 3) Altrimenti le parole chiave del modello (almeno 2/3).
   final tokens = keyTokens(model);
   if (tokens.isEmpty) {
     // Modello senza nome (es. vintage generico): servono le parole indicate

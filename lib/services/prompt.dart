@@ -230,17 +230,27 @@ $_identifyFields'''
 }
 
 const _identifyFields = '''
-{"is_watch": true, "brand": "", "model": "", "reference": null,
- "era": "", "confidence": 0,
- "search_query": "", "must_words": [], "exclude_words": [],
+{"is_watch": true, "dial_text": [], "brand": "", "model": "",
+ "reference": null, "era": "", "confidence": 0,
+ "search_query": "", "must_groups": [], "must_words": [], "exclude_words": [],
  "price_low": 0, "price_high": 0}
-- model: nome commerciale (es. "Submariner Date", "Tank Must"), senza la
-  marca. Se è un vintage senza nome di modello lascia "".
-- reference: codice solo se leggibile o certo, altrimenti null.
+- dial_text: PRIMA DI TUTTO trascrivi ogni scritta e simbolo leggibile su
+  quadrante o fondello (es. ["SEIKO", "AUTOMATIC", "21 JEWELS", "5"]).
+- model: linea o nome che ricavi dalle scritte, senza la marca. Esempi:
+  "Submariner Date"; lo scudetto con il 5 di Seiko → "5 Automatic".
+  Aggiungi una forma insolita se la vedi ("5 Automatic quadrato"). Lascia ""
+  solo se oltre alla marca non c'è nulla che lo distingua.
+- reference: SOLO se il codice è scritto nella foto (spesso sul fondello, es.
+  "7S26-0020"), altrimenti null. Non indovinarlo mai.
 - era: anno o decennio stimato (es. "anni 40").
 - confidence: intero da 0 a 100 (es. 85), quanto sei sicuro di marca e modello.
 - search_query: come un venditore titolerebbe l'annuncio su eBay per QUESTO
-  tipo di orologio (es. "Jaeger LeCoultre vintage anni 40 carica manuale").
+  tipo di orologio (es. "Seiko 5 automatic 21 jewels vintage square").
+- must_groups: 1-3 gruppi di sinonimi, dal più importante. Il titolo di un
+  annuncio dello stesso tipo deve contenere almeno una parola di OGNI gruppo:
+  linea, epoca o movimento, forma. In italiano, inglese e tedesco. Esempio:
+  [["seiko 5"], ["vintage", "21 jewels", "21j", "197"],
+   ["square", "quadrato", "tv", "eckig"]]
 - must_words: 2-5 parole di cui almeno una compare nel titolo di un annuncio
   dello stesso tipo (per un vintage: "vintage", "anni 40", "1940", "194").
 - exclude_words: modelli/collezioni della stessa marca molto diversi per

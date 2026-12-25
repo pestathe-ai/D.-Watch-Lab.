@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show MethodChannel;
+import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -58,13 +59,34 @@ Future<File> cropPhoto(File source, Rect? norm, {double maxSide = 1024}) async {
   return out;
 }
 
-/// Valore rapido di un orologio: riconoscimento lampo + annunci eBay.
+/// Connessione riusata: evita di riaprirla a ogni orologio.
+final _net = http.Client();
+final Map<String, String> _models = {};
+
+/// Prepara chiavi e modelli mentre la fotocamera si apre.
+Future<void> warmUp(Storage storage) async {
+  try {
+    final s = await storage.loadSettings();
+    if (s.apiKey.trim().isEmpty) return;
+    final c = GeminiClient(s.apiKey.trim(), client: _net);
+    if ((await storage.loadFastModel()).isEmpty) {
+      await storage.saveFastModel(await c.resolveFastModel());
+    }
+    await _mainModel(c, s);
+  } catch (_) {
+    // Si riproverà al primo orologio.
+  }
+}
+
+/// Valore rapido di un orologio. Chiama [onUpdate] appena sa qualcosa: prima
+/// il riconoscimento con la stima dell'IA, poi i prezzi di eBay.
 Future<WatchAppraisal> quickValue(Storage storage, File photo,
-    {void Function(String)? onStatus}) async {
+    {void Function(String)? onStatus,
+    void Function(WatchAppraisal)? onUpdate}) async {
   final settings = await storage.loadSettings();
   if (settings.apiKey.trim().isEmpty) throw MissingKeyException();
   final inputs = await loadPhotos([photo], [_label]);
-  final main = GeminiClient(settings.apiKey.trim());
+  final main = GeminiClient(settings.apiKey.trim(), client: _net);
   final backups = await storage.loadBackupKeys();
   final alt = await storage.loadAlt();
 
@@ -85,40 +107,44 @@ Future<WatchAppraisal> quickValue(Storage storage, File photo,
     }
   }
 
-  var a = await tryInOrder<WatchAppraisal>([
-    ('', () => fast(main)),
-    (
-      'Riprovo con un altro modello…',
-      () async => main.identify(
-          model: await _mainModel(main, settings), photos: inputs)
-    ),
-    for (final k in backups)
-      ('Uso la chiave di riserva…', () => fast(GeminiClient(k))),
-    if (alt != null)
-      (
-        'Uso ${alt.provider.label}…',
-        () => AltClient(alt).appraise(photos: inputs)
-      ),
-  ], onStatus: onStatus);
+  // Una sola richiesta al modello preciso, anche se serve due volte.
+  Future<WatchAppraisal>? preciseRun;
+  Future<WatchAppraisal> precise() => preciseRun ??= () async {
+        return main.identify(
+            model: await _mainModel(main, settings), photos: inputs);
+      }();
+
+  var a = await hedge<WatchAppraisal>([
+    () => fast(main),
+    precise,
+    for (final k in backups) () => fast(GeminiClient(k, client: _net)),
+    if (alt != null) () => AltClient(alt).appraise(photos: inputs),
+  ]);
   if (!a.isWatch) return a;
-  if (needsSecondLook(a)) {
-    // Il modello veloce non è sicuro: chiedo a quello più preciso.
-    onStatus?.call('Guardo meglio il modello…');
-    try {
-      a = better(
-          a,
-          await main.identify(
-              model: await _mainModel(main, settings), photos: inputs));
-    } catch (_) {
-      // Quota finita o rete lenta: tengo il primo risultato.
-    }
-  }
-  final (r, _) = await addMarketPrice(storage, a, onStatus: onStatus);
+  onUpdate?.call(a);
+
+  // Prezzi e secondo parere partono insieme.
+  final market = addMarketPrice(storage, a, onStatus: onStatus)
+      .timeout(const Duration(seconds: 12), onTimeout: () => (a, null))
+      .then((r) => r.$1);
+  if (!needsSecondLook(a)) return market;
+  final second = precise().then<WatchAppraisal?>((v) => v)
+      .timeout(const Duration(seconds: 10), onTimeout: () => null)
+      .catchError((_) => null);
+  final first = await market;
+  onUpdate?.call(first);
+  final b = await second;
+  if (b == null || !identical(better(a, b), b)) return first;
+  onUpdate?.call(b);
+  final (r, _) = await addMarketPrice(storage, b, onStatus: onStatus)
+      .timeout(const Duration(seconds: 12), onTimeout: () => (b, null));
   return r;
 }
 
 Future<String> _mainModel(GeminiClient c, Settings s) async =>
-    s.model.trim().isNotEmpty ? s.model.trim() : await c.resolveModel();
+    s.model.trim().isNotEmpty
+        ? s.model.trim()
+        : _models[c.apiKey] ??= await c.resolveModel();
 
 /// Trova tutti gli orologi nella foto del banco.
 Future<List<TableWatch>> scanTable(Storage storage, File photo,

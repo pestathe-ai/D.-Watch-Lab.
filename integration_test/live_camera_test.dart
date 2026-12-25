@@ -90,6 +90,11 @@ void main() {
     s.preview(find: LiveFind(watch('Diver 200m', confidence: 45), crop));
     await capture('6-incerto');
 
+    final slow = LiveFind(watch('5 Automatic quadrato'), crop)..pending = true;
+    s.preview(find: slow, working: 'x');
+    await capture('7-provvisorio');
+    s.preview();
+
     // La foto si può passare a Google Lens (o al menu Condividi).
     expect(await openLens(crop), isIn(['lens', 'menu']));
   });

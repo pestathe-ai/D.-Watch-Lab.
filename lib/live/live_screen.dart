@@ -19,9 +19,15 @@ import 'table_screen.dart';
 
 /// Un orologio già valutato in questa sessione.
 class LiveFind {
-  final WatchAppraisal appraisal;
+  WatchAppraisal appraisal;
   final File photo;
   double? asking;
+
+  /// Il prezzo è ancora provvisorio: eBay o il secondo parere sono in corso.
+  bool pending = false;
+
+  /// Tempi in secondi, per capire dove si perde tempo.
+  String timing = '';
   LiveFind(this.appraisal, this.photo);
 }
 
@@ -74,6 +80,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     widget.storage.loadRules().then((r) {
       if (mounted) setState(() => rules = r);
     });
+    unawaited(warmUp(widget.storage));
     _open();
   }
 
@@ -246,12 +253,34 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
       status = 'Riconosco l\'orologio…';
       message = null;
     });
+    final clock = Stopwatch()..start();
+    String secs() => (clock.elapsedMilliseconds / 1000)
+        .toStringAsFixed(1)
+        .replaceAll('.', ',');
+    LiveFind? find;
     try {
       final shot = File((await c.takePicture()).path);
       final photo = await cropPhoto(shot, rect);
       unawaited(shot.delete().then((_) {}, onError: (_) {}));
-      final a = await quickValue(widget.storage, photo, onStatus: (s) {
-        if (mounted) setState(() => status = s);
+      final photoTime = secs();
+      var firstTime = '';
+      final a = await quickValue(widget.storage, photo, onUpdate: (v) {
+        if (!mounted) return;
+        setState(() {
+          final f = find;
+          if (f != null) {
+            f.appraisal = v;
+            return;
+          }
+          // Appena sa che orologio è lo mostra, il prezzo si affina dopo.
+          firstTime = secs();
+          HapticFeedback.mediumImpact();
+          final n = find = LiveFind(v, photo)..pending = true;
+          finds.insert(0, n);
+          // I numeri dei riquadri valgono solo con la stessa fotocamera.
+          if (id != null && mine == _session) _byId[id] = n;
+          current = n;
+        });
       });
       if (!mounted) return;
       if (!a.isWatch) {
@@ -259,13 +288,10 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             'Qui non vedo un orologio. Avvicinati e tocca il quadrante.');
         return;
       }
-      HapticFeedback.mediumImpact();
-      final find = LiveFind(a, photo);
       setState(() {
-        finds.insert(0, find);
-        // I numeri dei riquadri valgono solo finché la fotocamera è la stessa.
-        if (id != null && mine == _session) _byId[id] = find;
-        current = find;
+        find?.appraisal = a;
+        find?.timing = 'foto $photoTime s, nome $firstTime s, '
+            'prezzo ${secs()} s';
       });
     } catch (e) {
       if (!mounted || mine != _session) return;
@@ -283,6 +309,7 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
     } finally {
       if (mounted) {
         setState(() {
+          find?.pending = false;
           busy = false;
           _busyRect = null;
           _busyId = null;
@@ -561,8 +588,9 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
   Widget _bottom() {
     final t = Theme.of(context);
     final f = current;
+    final refining = busy && f != null && f.pending;
     final text = busy
-        ? status
+        ? (refining ? null : status)
         : message ??
             (f != null
                 ? null
@@ -596,11 +624,13 @@ class LiveScreenState extends State<LiveScreen> with WidgetsBindingObserver {
             ]),
           ),
         // Mentre valuta il prossimo, il valore di prima confonderebbe.
-        if (f != null && !busy)
+        if (f != null && (!busy || refining))
           LiveValueCard(
             appraisal: f.appraisal,
             rules: rules,
             photo: f.photo,
+            pending: f.pending,
+            timing: f.timing,
             asking: f.asking,
             onAsking: () => _askPrice(f),
             onDetails: () => _details(f),

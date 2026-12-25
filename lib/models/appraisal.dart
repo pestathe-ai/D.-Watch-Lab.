@@ -79,6 +79,9 @@ class WatchAppraisal {
   /// Indicazioni dell'IA per la ricerca degli annunci.
   final String searchQuery;
   final List<String> mustWords;
+
+  /// Gruppi di sinonimi: l'annuncio deve averne uno per gruppo.
+  final List<List<String>> mustGroups;
   final List<String> excludeWords;
 
   const WatchAppraisal({
@@ -107,12 +110,14 @@ class WatchAppraisal {
     this.market,
     this.searchQuery = '',
     this.mustWords = const [],
+    this.mustGroups = const [],
     this.excludeWords = const [],
   });
 
   MarketHints get hints => MarketHints(
         query: searchQuery,
         must: mustWords,
+        groups: mustGroups,
         exclude: excludeWords,
         low: priceLow,
         high: priceHigh,
@@ -194,6 +199,12 @@ class WatchAppraisal {
           : const [],
       searchQuery: _str(j['search_query']) ?? '',
       mustWords: _strList(j['must_words']),
+      mustGroups: j['must_groups'] is List
+          ? (j['must_groups'] as List)
+              .map((g) => _strList(g is List ? g : [g]))
+              .where((g) => g.isNotEmpty)
+              .toList()
+          : const [],
       excludeWords: _strList(j['exclude_words']),
       market: (j['market'] is Map)
           ? MarketPrice.fromJson(Map<String, dynamic>.from(j['market'] as Map))
@@ -227,6 +238,7 @@ class WatchAppraisal {
         'market': market?.toJson(),
         'search_query': searchQuery,
         'must_words': mustWords,
+        'must_groups': mustGroups,
         'exclude_words': excludeWords,
       };
 
