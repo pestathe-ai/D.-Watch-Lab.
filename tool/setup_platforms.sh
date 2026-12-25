@@ -29,6 +29,19 @@ for f in android/app/build.gradle.kts android/app/build.gradle; do
   [ -f "$f" ] && sed -i -E 's/minSdk(Version)? *=? *flutter\.minSdkVersion/minSdk = 24/' "$f" || true
 done
 
+# Il controllo "lint" di Android va in crash sul plugin della fotocamera
+# (errore interno dello strumento, non del codice): lo saltiamo.
+if [ -f android/build.gradle.kts ]; then
+  cat >> android/build.gradle.kts <<'KTS'
+
+subprojects {
+    tasks.configureEach {
+        if (name.startsWith("lintVital")) enabled = false
+    }
+}
+KTS
+fi
+
 # iOS: permessi foto/fotocamera (solo su macOS)
 if [ "$(uname)" = "Darwin" ]; then
   PL=ios/Runner/Info.plist
