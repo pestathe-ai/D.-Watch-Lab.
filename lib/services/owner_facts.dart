@@ -5,7 +5,10 @@ import '../models/appraisal.dart';
 class OwnerFacts {
   final String? caliber;
   final String? reference;
-  const OwnerFacts({this.caliber, this.reference});
+
+  /// Difetti nominati nelle note (null se non ne parla).
+  final Defects? defects;
+  const OwnerFacts({this.caliber, this.reference, this.defects});
 
   static const _link = r"(?:\s*(?:è|e'|:|=|n\.?|numero|del|esatt[oa])\s*|\s+)";
 
@@ -18,6 +21,7 @@ class OwnerFacts {
     }
 
     return OwnerFacts(
+      defects: _defects(text),
       caliber: find(r'calibro|caliber|calibre|cal\.?',
           r'[a-z]{0,3}\d[\da-z.\-/]*'),
       reference: find(r'referenza|reference|riferimento|ref\.?|rif\.?',
@@ -25,7 +29,26 @@ class OwnerFacts {
     );
   }
 
-  bool get isEmpty => caliber == null && reference == null;
+  static Defects? _defects(String text) {
+    var t = text.toLowerCase();
+    bool has(String r) => RegExp(r).hasMatch(t);
+    final denied = RegExp(
+        r'(senza|nessun[ao]?|non ha|no)\s+(\w+\s+)?(macchi\w*|difett\w*|ruggine|graffi\w*|ossidazion\w*|umidit\w*)');
+    final clean = denied.hasMatch(t);
+    t = t.replaceAll(denied, ' ');
+    if (has(r'non funziona|non parte|\bferm[oa]\b|rott[oa]|ridipint|ristampat|'
+        r'crepat|grav[ei]|molto rovinat')) {
+      return Defects.severe;
+    }
+    if (has(r'macchi|ruggin|ossid|umidit|corros|rovinat|scrost')) {
+      return Defects.visible;
+    }
+    if (has(r'virat|patina|graffi|usura|segni')) return Defects.light;
+    return clean ? Defects.none : null;
+  }
+
+  bool get isEmpty =>
+      caliber == null && reference == null && defects == null;
 
   /// Corregge la risposta dell'IA e indirizza la ricerca degli annunci.
   WatchAppraisal apply(WatchAppraisal a) {
@@ -40,6 +63,13 @@ class OwnerFacts {
       j[key] = value;
     }
 
+    final d = defects;
+    if (d != null) {
+      // Fra quello che vede l'IA e quello che scrive lui vale il peggiore,
+      // salvo che dica chiaramente che non ci sono difetti.
+      j['defects'] =
+          (d == Defects.none || d.index > a.defects.index ? d : a.defects).name;
+    }
     put('caliber', caliber, a.caliber);
     put('reference', reference, a.reference);
     if (caliber != null) {

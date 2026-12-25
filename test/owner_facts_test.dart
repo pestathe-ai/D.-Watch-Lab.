@@ -1,4 +1,5 @@
 import 'package:d_watch_lab/models/appraisal.dart';
+import 'package:d_watch_lab/models/market.dart';
 import 'package:d_watch_lab/services/owner_facts.dart';
 import 'package:d_watch_lab/services/prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,50 @@ void main() {
     expect(a.searchQuery, 'Longines vintage 490');
     expect(a.mustGroups.last, contains('490'));
     expect(OwnerFacts.parse('niente').apply(ai).caliber, '450');
+  });
+
+  test('difetti dalle note', () {
+    Defects? d(String s) => OwnerFacts.parse(s).defects;
+    expect(d('Quadrante virato, macchie sul bordo. No scatola.'),
+        Defects.visible);
+    expect(d('No scatola, quadrante virato.\nCalibro 490'), Defects.light);
+    expect(d('non funziona'), Defects.severe);
+    expect(d('senza macchie'), Defects.none);
+    expect(d('nessun difetto visibile'), Defects.none);
+    expect(d('anno 1985'), isNull);
+  });
+
+  test('i difetti abbassano la media degli annunci, non la stima IA', () {
+    final ai = WatchAppraisal.fromJson({
+      'brand': 'Longines',
+      'price_low': 300,
+      'price_high': 700,
+      'defects': 'lieve',
+    });
+    expect(ai.displayLikely, 500);
+    final m = ai.withMarket(MarketPrice(
+        likely: 440,
+        low: 253,
+        high: 690,
+        count: 20,
+        scanned: 30,
+        query: 'q',
+        listings: const [],
+        date: DateTime(2026)));
+    expect(m.displayLikely, closeTo(396, 0.01));
+    final a = OwnerFacts.parse('macchie sul bordo').apply(m);
+    expect(a.displayLikely, closeTo(352, 0.01));
+    expect(a.defectsNote, contains('440 €'));
+    expect(a.defectsNote, contains('20%'));
+    // La scelta a mano resta dopo il salvataggio.
+    final own = WatchAppraisal.fromJson(
+        a.withDefects(Defects.none).toJson());
+    expect(own.displayLikely, 440);
+    expect(own.defectsByOwner, isTrue);
+    // Il peggiore vince: l'IA vede un danno grave, lui scrive solo "virato".
+    expect(
+        OwnerFacts.parse('virato').apply(m.withDefects(Defects.severe)).defects,
+        Defects.severe);
   });
 
   test('le alternative inventate non si mostrano', () {

@@ -112,11 +112,21 @@ class _ResultScreenState extends State<ResultScreen> {
       }
       if (!mounted || myRun != detailRun) return;
       setState(() {
-        a = merged;
+        a = _keepDefects(merged);
         detailing = false;
       });
       if (saved != null) await _persist(replace: true);
     });
+  }
+
+  /// Se ha scelto lui il livello dei difetti, una nuova analisi non lo cambia.
+  WatchAppraisal _keepDefects(WatchAppraisal next) =>
+      a.defectsByOwner ? next.withDefects(a.defects) : next;
+
+  Future<void> _setDefects(Defects d) async {
+    HapticFeedback.selectionClick();
+    setState(() => a = a.withDefects(d));
+    if (saved != null) await _persist(replace: true);
   }
 
   void _snack(String m) =>
@@ -182,7 +192,7 @@ class _ResultScreenState extends State<ResultScreen> {
         papers: papers);
     if (res == null || !mounted) return;
     setState(() {
-      a = res.appraisal;
+      a = _keepDefects(res.appraisal);
       pending = false;
       detailRun++;
       detailing = false;
@@ -263,7 +273,7 @@ class _ResultScreenState extends State<ResultScreen> {
         )
       else ...[
         _Header(a: a),
-        _PriceCard(a: a),
+        _PriceCard(a: a, onDefects: _setDefects),
         _MarketCard(a: a),
         _ImproveCard(
           slots: photoSlots.skip(1).where((s) => !_hasSlot(s)).toList(),
@@ -652,7 +662,8 @@ class _Header extends StatelessWidget {
 
 class _PriceCard extends StatelessWidget {
   final WatchAppraisal a;
-  const _PriceCard({required this.a});
+  final ValueChanged<Defects> onDefects;
+  const _PriceCard({required this.a, required this.onDefects});
 
   @override
   Widget build(BuildContext context) {
@@ -722,12 +733,31 @@ class _PriceCard extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             if (m != null) ...[
+              Text('Difetti', style: t.textTheme.labelLarge),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final d in Defects.values)
+                    ChoiceChip(
+                      label: Text(d.discount == 0
+                          ? d.label
+                          : '${d.label} -${d.discount}%'),
+                      selected: a.defects == d,
+                      onSelected: (_) => onDefects(d),
+                    ),
+                ],
+              ),
+              if (a.defectsNote.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(a.defectsNote, style: t.textTheme.bodyMedium),
+              ],
+              const SizedBox(height: 12),
               Text(
                   'Mediana ponderata di ${m.count} annunci eBay attivi '
                   '(${m.scanned} letti, scartati quelli fuori scala o non '
                   'pertinenti), a prezzi richiesti e non di vendita. '
-                  '${exactModel(a) ? 'Affidabilità: ${m.reliability}.' : 'È il valore di orologi simili: per il tuo serve il codice, di solito sul fondello.'}'
-                  '${(a.condition ?? '').isEmpty ? '' : ' Non tiene conto delle condizioni.'}',
+                  '${exactModel(a) ? 'Affidabilità: ${m.reliability}.' : 'È il valore di orologi simili: per il tuo serve il codice, di solito sul fondello.'}',
                   style: muted),
               if (m.newMedian != null) ...[
                 const SizedBox(height: 6),

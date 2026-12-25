@@ -85,7 +85,8 @@ simboli, prezzi in EUR, con questi campi:
   "era": "anno o periodo stimato",
   "case_material": "",
   "dial": "colore e tipo di quadrante",
-  "condition": "giudizio sulle condizioni visibili",
+  "condition": "giudizio sulle condizioni visibili: cerca macchie, umidità, ruggine, graffi",
+  "defects": "nessuno|lieve|evidente|grave: quanto i difetti abbassano il valore",
   "confidence": 0,
   "alternatives": [{"name": "", "probability": 0}],
   "price_low": 0,
@@ -224,9 +225,8 @@ List<String> rankModels(List<Map<String, dynamic>> models) {
 String buildIdentifyPrompt({String extraInfo = ''}) {
   final extra = extraInfo.trim().isEmpty ? '' : '\nDati CERTI del proprietario, prevalgono sulle foto: ${extraInfo.trim()}';
   return '''
-Sei un esperto di orologi e del mercato dell'usato. Identifica l'orologio nella
-foto leggendo con cura le scritte (marca, modello) e osservando stile, epoca,
-cassa, quadrante e lancette.$extra
+Sei un esperto di orologi usati. Identifica l'orologio leggendo con cura le
+scritte e osservando stile, epoca, cassa e quadrante.$extra
 Rispondi SOLO con JSON, senza altro testo:
 $_identifyFields'''
       .trim();
@@ -236,7 +236,7 @@ const _identifyFields = '''
 {"is_watch": true, "dial_text": [], "brand": "", "model": "",
  "reference": null, "era": "", "confidence": 0,
  "movement": "", "caliber": null, "case_material": "", "condition": "",
- "authenticity_note": "", "search_query": "", "must_groups": [],
+ "defects": "nessuno", "authenticity_note": "", "search_query": "", "must_groups": [],
  "must_words": [], "exclude_words": [], "price_low": 0, "price_high": 0}
 - dial_text: PRIMA trascrivi scritte e simboli leggibili, anche capovolti.
 - model: linea ricavata dalle scritte, senza marca (es. "Submariner Date";
@@ -248,6 +248,7 @@ const _identifyFields = '''
 - movement: "carica manuale", "automatico" o "quarzo".
 - confidence: intero 0-100 su marca e modello.
 - condition: difetti che VEDI, massimo 10 parole, altrimenti "".
+- defects: nessuno, lieve, evidente o grave (macchie, ruggine, ridipinto).
 - authenticity_note: solo con più foto (le altre sono fondello o movimento):
   codice, calibro e quadrante sono coerenti? Massimo 18 parole.
 - search_query: titolo di un annuncio eBay per QUESTO tipo.

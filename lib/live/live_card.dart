@@ -184,7 +184,10 @@ class LiveValueCard extends StatelessWidget {
               const SizedBox(height: 8),
               _Note(
                   icon: Icons.info_outline,
-                  text: '$flaw. Il prezzo medio non ne tiene conto.'),
+                  text: a.defectsNote.isEmpty
+                      ? '$flaw.'
+                      : '$flaw. Già tolto il ${a.defects.discount}% '
+                          'dalla media.'),
             ],
             if (coherence.isNotEmpty) ...[
               const SizedBox(height: 8),

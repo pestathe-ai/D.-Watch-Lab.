@@ -29,6 +29,33 @@ class RedFlag {
   }
 }
 
+/// Quanto i difetti abbassano il prezzo rispetto alla media degli annunci.
+/// Le percentuali sono una regola prudente, non un dato di mercato: per questo
+/// si vedono sempre e si possono cambiare.
+enum Defects {
+  none('Nessuno', 0),
+  light('Lievi', 10),
+  visible('Evidenti', 20),
+  severe('Gravi', 40);
+
+  final String label;
+  final int discount; // percento
+  const Defects(this.label, this.discount);
+
+  double get factor => 1 - discount / 100;
+
+  static Defects parse(Object? v) {
+    final s = (v ?? '').toString().toLowerCase();
+    for (final d in values) {
+      if (s == d.name) return d;
+    }
+    if (s.startsWith('liev')) return light;
+    if (s.startsWith('evident')) return visible;
+    if (s.startsWith('grav')) return severe;
+    return none;
+  }
+}
+
 /// Un modello alternativo con cui l'orologio potrebbe essere confuso.
 class AltMatch {
   final String name;
@@ -60,6 +87,10 @@ class WatchAppraisal {
   final String? caseMaterial;
   final String? dial;
   final String? condition;
+  final Defects defects;
+
+  /// true se il livello dei difetti l'ha scelto il proprietario.
+  final bool defectsByOwner;
   final int confidence; // 0-100: quanto è sicura l'identificazione
   final double? priceLow;
   final double? priceHigh;
@@ -96,6 +127,8 @@ class WatchAppraisal {
     this.caseMaterial,
     this.dial,
     this.condition,
+    this.defects = Defects.none,
+    this.defectsByOwner = false,
     required this.confidence,
     this.priceLow,
     this.priceHigh,
@@ -139,9 +172,24 @@ class WatchAppraisal {
 
   /// Prezzi da mostrare: quelli di mercato se affidabili, altrimenti la
   /// stima dell'IA.
-  double? get displayLikely => hasMarket ? market!.likely : priceLikely;
-  double? get displayLow => hasMarket ? market!.low : priceLow;
-  double? get displayHigh => hasMarket ? market!.high : priceHigh;
+  /// Gli annunci sono in condizioni medie, quindi tolgo i difetti di questo.
+  /// La stima dell'IA invece parte già dalle sue condizioni.
+  double? get displayLikely =>
+      hasMarket ? market!.likely * defects.factor : priceLikely;
+  double? get displayLow => hasMarket ? market!.low * defects.factor : priceLow;
+  double? get displayHigh =>
+      hasMarket ? market!.high * defects.factor : priceHigh;
+
+  WatchAppraisal withDefects(Defects d, {bool byOwner = true}) =>
+      WatchAppraisal.fromJson(toJson()
+        ..['defects'] = d.name
+        ..['defects_by_owner'] = byOwner);
+
+  /// Spiega lo sconto: "Media 440 €, tolto il 20% per i difetti evidenti".
+  String get defectsNote => !hasMarket || defects == Defects.none
+      ? ''
+      : 'Media degli annunci ${formatMoney(market!.likely, currency)}, tolto '
+          'il ${defects.discount}% per difetti ${defects.label.toLowerCase()}.';
 
   WatchAppraisal withMarket(MarketPrice? m) {
     final j = toJson();
@@ -177,6 +225,8 @@ class WatchAppraisal {
       caseMaterial: _str(j['case_material']),
       dial: _str(j['dial']),
       condition: _str(j['condition']),
+      defects: Defects.parse(j['defects']),
+      defectsByOwner: j['defects_by_owner'] == true,
       confidence: (parseNumber(j['confidence']) ?? 0).round().clamp(0, 100),
       priceLow: low,
       priceHigh: high,
@@ -230,6 +280,8 @@ class WatchAppraisal {
         'case_material': caseMaterial,
         'dial': dial,
         'condition': condition,
+        'defects': defects.name,
+        'defects_by_owner': defectsByOwner,
         'confidence': confidence,
         'price_low': priceLow,
         'price_high': priceHigh,

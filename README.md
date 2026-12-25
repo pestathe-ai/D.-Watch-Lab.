@@ -4,6 +4,11 @@ App Android che stima il valore di un orologio dalle foto, usando l'IA
 Google Gemini (piano gratuito). Ispirata al Watch Scanner di Chrono24, con in più
 foto multiple, modelli alternativi e segnali di possibile falso.
 
+## Novità v0.9.2
+- Il prezzo tiene conto dei difetti (macchie, umidità, ruggine…), visti nelle
+  foto o scritti nelle note: lievi -10%, evidenti -20%, gravi -40% sulla media
+  degli annunci. Sono percentuali indicative e si cambiano con un tocco.
+
 ## Novità v0.9.1
 - Quello che scrivi tu vince: "Calibro 490" o "Ref. 8490-1" nelle note
   correggono sempre la lettura dell'IA e guidano la ricerca dei prezzi.
