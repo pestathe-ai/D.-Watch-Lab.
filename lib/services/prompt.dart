@@ -233,41 +233,27 @@ const _identifyFields = '''
 {"is_watch": true, "dial_text": [], "brand": "", "model": "",
  "reference": null, "era": "", "confidence": 0,
  "movement": "", "caliber": null, "case_material": "", "condition": "",
- "authenticity_note": "",
- "search_query": "", "must_groups": [], "must_words": [], "exclude_words": [],
- "price_low": 0, "price_high": 0}
-- dial_text: PRIMA DI TUTTO trascrivi ogni scritta e simbolo leggibile su
-  quadrante o fondello (es. ["SEIKO", "AUTOMATIC", "21 JEWELS", "5"]).
-- model: linea o nome che ricavi dalle scritte, senza la marca. Esempi:
-  "Submariner Date"; lo scudetto con il 5 di Seiko → "5 Automatic".
-  Aggiungi una forma insolita se la vedi ("5 Automatic quadrato"). Lascia ""
-  solo se oltre alla marca non c'è nulla che lo distingua.
-- reference: SOLO se il codice è scritto nella foto (spesso sul fondello, es.
-  "7S26-0020"), altrimenti null. Non indovinarlo mai.
-- era: anno o decennio stimato (es. "anni 40").
-- confidence: intero da 0 a 100 (es. 85), quanto sei sicuro di marca e modello.
-- movement: "carica manuale", "automatico" o "quarzo"; "" se non si capisce.
-- caliber: solo se inciso e leggibile (es. "490"), altrimenti null.
-- case_material: 1-3 parole (es. "acciaio"); "" se non si capisce.
-- condition: massimo 10 parole, solo difetti che VEDI (es. "macchie sul bordo
-  del quadrante"); "" se non ne vedi.
-- authenticity_note: solo se ci sono più foto dello stesso orologio, massimo
-  18 parole: calibro, codice e quadrante sono coerenti tra loro? Altrimenti "".
-- Le foto dopo la prima mostrano fondello o movimento dello stesso orologio:
-  leggi referenza, calibro e materiale incisi, anche se capovolti.
-- search_query: come un venditore titolerebbe l'annuncio su eBay per QUESTO
-  tipo di orologio (es. "Seiko 5 automatic 21 jewels vintage square").
-- must_groups: 1-3 gruppi di sinonimi, dal più importante. Il titolo di un
-  annuncio dello stesso tipo deve contenere almeno una parola di OGNI gruppo:
-  linea, epoca o movimento, forma. In italiano, inglese e tedesco. Esempio:
-  [["seiko 5"], ["vintage", "21 jewels", "21j", "197"],
-   ["square", "quadrato", "tv", "eckig"]]
-- must_words: 2-5 parole di cui almeno una compare nel titolo di un annuncio
-  dello stesso tipo (per un vintage: "vintage", "anni 40", "1940", "194").
-- exclude_words: modelli/collezioni della stessa marca molto diversi per
-  epoca o fascia di prezzo da escludere (es. "Reverso", "Master", "Polaris").
-- price_low/price_high: forbice grezza in EUR del valore come usato in
-  queste condizioni (serve a scartare annunci fuori fascia).
+ "authenticity_note": "", "search_query": "", "must_groups": [],
+ "must_words": [], "exclude_words": [], "price_low": 0, "price_high": 0}
+- dial_text: PRIMA trascrivi scritte e simboli leggibili, anche capovolti.
+- model: linea ricavata dalle scritte, senza marca (es. "Submariner Date";
+  scudetto 5 di Seiko = "5 Automatic"), più la forma se insolita
+  ("5 Automatic quadrato"). "" solo se c'è unicamente la marca.
+- reference, caliber: SOLO se incisi e leggibili nelle foto, altrimenti null.
+  Mai indovinarli.
+- era: es. "anni '60". case_material: es. "acciaio".
+- movement: "carica manuale", "automatico" o "quarzo".
+- confidence: intero 0-100 su marca e modello.
+- condition: difetti che VEDI, massimo 10 parole, altrimenti "".
+- authenticity_note: solo con più foto (le altre sono fondello o movimento):
+  codice, calibro e quadrante sono coerenti? Massimo 18 parole.
+- search_query: titolo di un annuncio eBay per QUESTO tipo.
+- must_groups: 1-3 gruppi di sinonimi (it, en, de), dal più importante:
+  linea, epoca o movimento, forma. Il titolo giusto ne ha uno per gruppo. Es.
+  [["seiko 5"],["vintage","21 jewels","197"],["square","quadrato","eckig"]]
+- must_words: 2-5 parole di cui una nel titolo (es. "vintage", "194").
+- exclude_words: collezioni della marca di altra epoca o fascia di prezzo.
+- price_low/price_high: forbice in EUR da usato in queste condizioni.
 Se non è un orologio, is_watch false.''';
 
 /// Il modello più rapido disponibile (Flash-Lite più recente, altrimenti il

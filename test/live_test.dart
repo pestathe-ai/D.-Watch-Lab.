@@ -176,7 +176,7 @@ void main() {
       ),
     ));
     expect(find.text('Circa 220 €'), findsOneWidget);
-    expect(find.textContaining('fondello'), findsOneWidget);
+    expect(find.text('Per quello esatto tocca Fondello.'), findsOneWidget);
   });
 
   test('dettagli rapidi letti dalla risposta', () {

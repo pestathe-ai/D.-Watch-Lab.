@@ -98,13 +98,13 @@ Future<WatchAppraisal> quickValue(Storage storage, List<File> photos,
       await storage.saveFastModel(model);
     }
     try {
-      return await c.identify(model: model, photos: inputs);
+      return await c.identify(model: model, photos: inputs, maxPhotos: 3);
     } on GeminiException catch (e) {
       if (e.status != 404) rethrow;
       // Modello ritirato: ne cerco uno nuovo.
       model = await c.resolveFastModel();
       await storage.saveFastModel(model);
-      return c.identify(model: model, photos: inputs);
+      return c.identify(model: model, photos: inputs, maxPhotos: 3);
     }
   }
 
@@ -112,7 +112,9 @@ Future<WatchAppraisal> quickValue(Storage storage, List<File> photos,
   Future<WatchAppraisal>? preciseRun;
   Future<WatchAppraisal> precise() => preciseRun ??= () async {
         return main.identify(
-            model: await _mainModel(main, settings), photos: inputs);
+            model: await _mainModel(main, settings),
+            photos: inputs,
+            maxPhotos: 3);
       }();
 
   var a = await hedge<WatchAppraisal>([

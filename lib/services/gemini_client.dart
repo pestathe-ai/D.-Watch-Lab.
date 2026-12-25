@@ -176,13 +176,14 @@ class GeminiClient {
     required String model,
     required List<PhotoInput> photos,
     String extraInfo = '',
+    int maxPhotos = 2,
   }) async {
     final body = <String, dynamic>{
       'contents': [
         {
           'role': 'user',
           'parts': [
-            for (final p in photos.take(3))
+            for (final p in photos.take(maxPhotos))
               {
                 'inline_data': {
                   'mime_type': p.mimeType,
@@ -205,7 +206,11 @@ class GeminiClient {
           res.statusCode == 400 &&
           res.body.toLowerCase().contains('thinking')) {
         fastThinking = false;
-        return identify(model: model, photos: photos, extraInfo: extraInfo);
+        return identify(
+            model: model,
+            photos: photos,
+            extraInfo: extraInfo,
+            maxPhotos: maxPhotos);
       }
       throw GeminiException(_explain(res), res.statusCode);
     }
