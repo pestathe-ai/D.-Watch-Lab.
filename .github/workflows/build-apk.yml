@@ -139,7 +139,9 @@ jobs:
       - name: Previews
         if: always() && github.ref != 'refs/heads/main'
         run: |
-          ls -la shots || exit 0
+          echo "::notice title=anteprime::$(ls shots | tr '\n' ' ')"
           cd shots && git init -q -b anteprime && git add -A
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Anteprime"
-          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" anteprime
+          {
+            git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Anteprime" &&
+            git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" anteprime
+          } > ../push.log 2>&1 || echo "::error title=anteprime::$(tr '\n' ' ' < ../push.log)"
